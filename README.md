@@ -160,7 +160,7 @@ docker run --rm --entrypoint python microcap-observatory -m unittest discover -s
 .\.venv\Scripts\python.exe observatory.py cloud compare <folder>    # check this record against another copy of runs/
 ```
 
-A private repository holds the data and a scheduled job that runs this repository's Docker image after each close, then commits the result. GitHub may start a job late or skip it, so every run checks what is missing and does only that. The last try before the next open fails if the session is still unfinished.
+A private repository holds the data and a scheduled job that runs this repository's Docker image after each close, then commits the result. GitHub may start a job late or skip it, so every run checks what is missing and does only that. The job fails, and GitHub sends an email, when the last try before the next open leaves a session unfinished or when a whole day passed without a run.
 
 ## Social tracker
 

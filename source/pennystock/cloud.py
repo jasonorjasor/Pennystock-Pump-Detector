@@ -3,9 +3,10 @@
 Every run looks at what the last finished session still needs and does only that, so any later run
 can pick up where an earlier one stopped. `compare` checks two computers' records against each other.
 """
+import json
 from pathlib import Path
 
-from .calendar import completed_session
+from .calendar import completed_session, sessions_between
 from .pipeline import HEALTHY, utcnow
 from .storage import DEFAULT_WORKSPACE, ROOT, read_csv, save_json
 
@@ -25,13 +26,26 @@ def _picked(session):
     return any(e["session"] == session for e in forward.entries(forward.FORWARD_DIR))
 
 
+def _skipped(day):
+    """Sessions since the previous run that no run ever looked at, because the host never started one."""
+    path = RUNS / "cloud.json"
+    if not path.exists():
+        return []
+    last = json.loads(path.read_text(encoding="utf-8"))["session"]
+    return [str(d.date()) for d in sessions_between(last, day)][1:-1]
+
+
 def run(workspace=DEFAULT_WORKSPACE, last_try=False):
-    """Finish the last completed session. `partial` means the final try ended without it."""
+    """Finish the last completed session.
+
+    `partial` makes the job fail, which is the alert: the final try ended without the session, or
+    whole sessions were skipped since the previous run.
+    """
     from .cli import _log_model_picks, daily
     from .discovery import discover, read_registry, revalidate
     day = completed_session()
     session, watchlist = str(day.date()), RUNS / "watchlist.txt"
-    did = []
+    did, skipped = [], _skipped(day)
     if not _scanned(workspace, session):
         daily(workspace, watchlist=watchlist, attempts=1)
         did.append("daily")
@@ -46,8 +60,10 @@ def run(workspace=DEFAULT_WORKSPACE, last_try=False):
             r["as_of"] == session for r in read_registry(workspace)["revalidation_runs"]):
         revalidate(workspace)
         did.append("revalidation")
-    save_json(RUNS / "cloud.json", status | {"did": did, "checked_at": utcnow()})
-    return {"state": "complete" if status["done"] else "partial" if last_try else "waiting"} | status | {"did": did}
+    status |= {"did": did, "skipped": skipped}
+    save_json(RUNS / "cloud.json", status | {"checked_at": utcnow()})
+    failed = skipped or (last_try and not status["done"])
+    return {"state": "partial" if failed else "complete" if status["done"] else "waiting"} | status
 
 
 def compare(other, runs=RUNS):

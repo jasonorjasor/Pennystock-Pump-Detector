@@ -111,6 +111,16 @@ class CloudTests(unittest.TestCase):
         self.assertEqual(self.calls, ["daily x1", "daily x1"])
         self.assertFalse(json.loads((self.runs / "cloud.json").read_text())["done"])
 
+    def test_a_day_without_any_run_is_reported_once(self):
+        self.day = pd.Timestamp("2026-12-17")
+        cloud.run(self.workspace)
+        self.day = pd.Timestamp("2026-12-18")
+        self.assertEqual(cloud.run(self.workspace)["skipped"], [])
+        self.day = pd.Timestamp("2026-12-23")  # The 21st and 22nd had no run; the 19th and 20th are a weekend.
+        late = cloud.run(self.workspace)
+        self.assertEqual((late["state"], late["skipped"], late["done"]), ("partial", ["2026-12-21", "2026-12-22"], True))
+        self.assertEqual(cloud.run(self.workspace)["state"], "complete")
+
     def test_a_saved_scan_is_kept_when_only_the_picks_are_missing(self):
         self.day = pd.Timestamp("2026-12-23")
         self.scan("no_signal", "no_signal", "stale")
