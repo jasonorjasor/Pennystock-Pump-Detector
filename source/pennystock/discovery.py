@@ -1,5 +1,7 @@
 """Versioned, review-first discovery and candidate registry."""
 from datetime import datetime, timezone
+import gzip
+import hashlib
 import io
 import json
 from pathlib import Path
@@ -13,7 +15,7 @@ import pandas as pd
 from .calendar import completed_session, sessions_between
 from .core import normalize_bars, valid_bars
 from .pipeline import fetch_bars, load_watchlist, validate_ticker
-from .storage import DEFAULT_WORKSPACE, ROOT, atomic_text, save_json, writer_lock
+from .storage import DEFAULT_WORKSPACE, ROOT, atomic_bytes, atomic_text, save_json, writer_lock
 
 DISCOVERY_VERSION = "discovery-v1"
 DIRECTORIES = {
@@ -22,6 +24,7 @@ DIRECTORIES = {
 }
 STATES = {"discovered", "needs_review", "approved", "rejected", "expired", "held", "archived"}
 ACTIVE_LIMIT = 50
+LONG_TABLES = {"identities": "retrieved_at", "observations": "as_of"}  # And the field that dates each row.
 CATALYST_CATEGORIES = {"none_found", "company_news", "sec_filing", "analyst_or_media", "unknown"}
 CORPORATE_ACTION_STATUSES = {"none_found", "split", "offering", "symbol_change", "other", "unknown"}
 DATA_QUALITY_STATUSES = {"complete", "partial", "failed", "unknown"}
@@ -43,9 +46,34 @@ def read_registry(workspace=DEFAULT_WORKSPACE):
     state = json.loads(path.read_text(encoding="utf-8"))
     if state.get("schema_version") != 1:
         raise ValueError("Unsupported candidate registry schema")
+    for name, digest in state.pop("files", {}).items():
+        data = gzip.decompress((Path(workspace) / "discovery" / name).read_bytes())
+        if hashlib.sha256(data).hexdigest() != digest:
+            raise ValueError(f"Discovery history was changed: {name}")
+        state.setdefault(name.split("_")[0], []).extend(json.loads(data))
     for key in _empty():
         state.setdefault(key, _empty()[key])
     return state
+
+
+def save_registry(workspace, state):
+    """Small state in candidates.json; the two long tables as one compressed file per day.
+
+    Finished days never change, so a save writes only what is new. The index is written last.
+    """
+    path, files = Path(workspace) / "candidates.json", {}
+    index = json.loads(path.read_text(encoding="utf-8")).get("files", {}) if path.exists() else {}
+    for table, stamp in LONG_TABLES.items():
+        days = {}
+        for row in state[table]:
+            days.setdefault(str(row[stamp])[:10], []).append(row)
+        for day, rows in sorted(days.items()):
+            name, data = f"{table}_{day}.json.gz", json.dumps(rows, separators=(",", ":"), default=str, allow_nan=False).encode()
+            files[name] = hashlib.sha256(data).hexdigest()
+            target = Path(workspace) / "discovery" / name
+            if index.get(name) != files[name] or not target.exists():
+                atomic_bytes(target, gzip.compress(data, mtime=0))
+    save_json(path, {k: v for k, v in state.items() if k not in LONG_TABLES} | {"files": files})
 
 
 def _transition(state, ticker, new_state, reason, reviewer, stamp=None, snapshot=None, quiet=False, review=None):
@@ -82,7 +110,7 @@ def initialize_registry(workspace=DEFAULT_WORKSPACE, watchlist=ROOT / "source/MA
             return {"state": "already_initialized", "approved": len(approved_tickers(state))}
         for ticker in load_watchlist(watchlist):
             _transition(state, ticker, "approved", "Reviewed starting cohort", "project-owner")
-        save_json(Path(workspace) / "candidates.json", state)
+        save_registry(workspace, state)
         _write_approved(Path(workspace), state)
     return {"state": "initialized", "approved": len(approved_tickers(state))}
 
@@ -125,7 +153,7 @@ def change_candidate(workspace, ticker, new_state, reason, reviewer="project-own
             raise ValueError("Unknown candidate; run discover first")
         review = validate_review(review) if new_state in {"approved", "rejected"} else review
         row = _transition(state, ticker, new_state, reason, reviewer, review=review)
-        save_json(Path(workspace) / "candidates.json", state)
+        save_registry(workspace, state)
         _write_approved(workspace, state)
     return row
 
@@ -297,8 +325,8 @@ def discover(workspace=DEFAULT_WORKSPACE, session=None, max_price=5.0, symbols_d
     observations.sort(key=lambda r: (-r["discovery_score"], -r["median_dollar_volume_20d"], r["ticker"]))
     with writer_lock(workspace):
         state = read_registry(workspace)
-        state["identities"].extend(i for i in identities if not any(
-            old["symbol"] == i["symbol"] and old["retrieved_at"] == i["retrieved_at"] for old in state["identities"]))
+        known = {(old["symbol"], old["retrieved_at"]) for old in state["identities"]}
+        state["identities"].extend(i for i in identities if (i["symbol"], i["retrieved_at"]) not in known)
         existing = {r["ticker"]: r for r in state["candidates"]}
         # Ten completed sessions is a review policy; history is retained.
         for candidate in list(state["candidates"]):
@@ -332,7 +360,7 @@ def discover(workspace=DEFAULT_WORKSPACE, session=None, max_price=5.0, symbols_d
                "synthetic": bool(prices_dir)}
         if not any(r["id"] == run_id for r in state["discovery_runs"]):
             state["discovery_runs"].append(run)
-        save_json(Path(workspace) / "candidates.json", state)
+        save_registry(workspace, state)
         _write_approved(workspace, state)
     return run | {"nominated_candidates": nominated_symbols,
                   "ranked_top": [r["ticker"] for r in observations[:max_new]], "cached": False}
@@ -347,7 +375,7 @@ def capture_universe(workspace, session):
         if prior:
             return prior
         state["universe_snapshots"].append(snapshot)
-        save_json(Path(workspace) / "candidates.json", state)
+        save_registry(workspace, state)
         _write_approved(workspace, state)
         return snapshot
 
@@ -376,7 +404,7 @@ def revalidate(workspace=DEFAULT_WORKSPACE, as_of=None):
         report = {"as_of": str(day.date()), "recorded_at": utcnow(), "rows": rows,
                   "review_needed": sum(r["status"] == "review_needed" for r in rows)}
         state["revalidation_runs"].append(report)
-        save_json(Path(workspace) / "candidates.json", state)
+        save_registry(workspace, state)
     return report
 
 
@@ -401,6 +429,6 @@ def nominate_from_social(workspace, evaluation_id, reviewer="system"):
             return current
         row = _transition(state, ticker, "needs_review", "Elevated social attention with complete coverage",
                           reviewer, snapshot=evaluation_id)
-        save_json(Path(workspace) / "candidates.json", state)
+        save_registry(workspace, state)
         _write_approved(workspace, state)
     return row

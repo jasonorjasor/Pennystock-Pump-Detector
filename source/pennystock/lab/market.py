@@ -6,6 +6,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from ..discovery import read_registry
 from ..storage import DEFAULT_WORKSPACE, ROOT, atomic_text
 from . import MARKET_DIR
 
@@ -16,7 +17,7 @@ FIELDS = ["Open", "High", "Low", "Close", "Volume", "Stock Splits"]
 
 def listed_symbols(workspace=DEFAULT_WORKSPACE):
     """Every common stock seen in any discovery run, so names delisted since September stay in."""
-    state = json.loads((Path(workspace) / "candidates.json").read_text(encoding="utf-8"))
+    state = read_registry(workspace)
     return sorted({row["symbol"] for row in state["identities"] if row["security_type"] in COMMON})
 
 

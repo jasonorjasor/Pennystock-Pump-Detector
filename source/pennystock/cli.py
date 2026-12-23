@@ -4,7 +4,7 @@ from .storage import DEFAULT_WORKSPACE, ROOT
 from .pipeline import scan, track, import_legacy, demo, report
 
 
-def daily(workspace=DEFAULT_WORKSPACE, session=None, prices_dir=None, watchlist=None):
+def daily(workspace=DEFAULT_WORKSPACE, session=None, prices_dir=None, watchlist=None, attempts=3):
     """Run the routine workflow and report partial coverage as one result."""
     import json
     from .discovery import initialize_registry, list_candidates
@@ -54,27 +54,30 @@ def daily(workspace=DEFAULT_WORKSPACE, session=None, prices_dir=None, watchlist=
             "Scores describe unusual evidence; they are not fraud probabilities or investment advice.\n")
     # Last, because it downloads thousands of stocks. Everything above is already saved.
     if session is None and prices_dir is None and Path(workspace) == DEFAULT_WORKSPACE:
-        result["forward"] = _log_model_picks(workspace)
+        result["forward"] = _log_model_picks(workspace, attempts)
     return result
 
 
-def _log_model_picks(workspace):
+def _log_model_picks(workspace, attempts=3):
     """Run the forward test if one is registered. A failure here never fails the daily job."""
     from .lab import backup, forward
     if not (forward.FORWARD_DIR / "registration.json").exists():
         return None
+    # Only the main computer holds the key that opens the backup.
+    backed_up = backup.KEY_FILE.exists()
     try:
-        status = forward.log_picks(workspace=workspace, saved=backup.saved_session)
+        status = forward.log_picks(workspace=workspace, attempts=attempts, saved=backup.saved_session if backed_up else None)
     except Exception as exc:
         status = {"state": "failed", "error": f"{type(exc).__name__}: {exc}"}
-    try:
-        status["backup_through"] = backup.last_saved()
-    except Exception as exc:
-        status["backup_through"] = f"unknown ({type(exc).__name__})"
+    if backed_up:
+        try:
+            status["backup_through"] = backup.last_saved()
+        except Exception as exc:
+            status["backup_through"] = f"unknown ({type(exc).__name__})"
     path = Path(workspace) / "briefing.md"
     from .storage import atomic_text
     atomic_text(path, path.read_text(encoding="utf-8") + f"\nModel picks: {status['state']} {status.get('picks', '')}\n"
-                f"\nRecovered from the backup: {', '.join(status.get('recovered', [])) or 'none'}. Backup holds prices through: {status['backup_through']}\n")
+                f"\nRecovered from the backup: {', '.join(status.get('recovered', [])) or 'none'}. Backup holds prices through: {status.get('backup_through', 'not used here')}\n")
     return status
 
 
@@ -183,8 +186,10 @@ def main(argv=None):
     sn.add_argument("--workspace", type=Path, default=DEFAULT_WORKSPACE)
     from .tracker.commands import add_parser, run as social
     from .lab.commands import add_parser as add_lab, run as lab
+    from .cloud import add_parser as add_cloud, command as cloud
     add_parser(sub)
     add_lab(sub)
+    add_cloud(sub)
     args = vars(parser.parse_args(argv))
     command = args.pop("command")
     try:
@@ -217,7 +222,7 @@ def main(argv=None):
                   "social-features": social_features, "social-demo": social_demo,
                   "research-readiness": research_readiness, "daily": daily,
                   "social-nominate": nominate_from_social,
-                  "discover": discover, "study": study_report, "social": social, "lab": lab}[command](**args)
+                  "discover": discover, "study": study_report, "social": social, "lab": lab, "cloud": cloud}[command](**args)
     except ModuleNotFoundError as exc:
         parser.exit(2, "Error: Missing project dependency " + str(exc) +
                     ". Run .\\.venv\\Scripts\\python.exe -m pip install -r requirements.txt -c requirements-tested.txt, then use .\\.venv\\Scripts\\python.exe.\n")

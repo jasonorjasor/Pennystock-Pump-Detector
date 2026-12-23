@@ -172,21 +172,22 @@ class ForwardTests(unittest.TestCase):
         seen = [("AAA", "2026-12-22", 9.9), ("AAA", "2026-12-18", 30), ("BBB", "2026-12-22", 10.1), ("CCC", "2026-12-22", 1),
                 ("DDD", "2026-12-22", None), ("OLD", "2026-12-18", 1)]
         (self.folder / "candidates.json").write_text(json.dumps({
-            "identities": [{"symbol": s, "security_type": k} for s, k in kinds.items()],
+            "schema_version": 1, "identities": [{"symbol": s, "security_type": k} for s, k in kinds.items()],
             "observations": [{"ticker": t, "as_of": d, "latest_price": p} for t, d, p in seen]}))
         self.assertEqual(forward.universe(self.folder), ["AAA", "DDD"])
 
     def test_a_forward_failure_never_reaches_the_daily_job(self):
         (self.folder / "briefing.md").write_text("Briefing\n")
-        github = patch.object(backup, "last_saved", return_value="2026-12-22")
-        github.start()
-        self.addCleanup(github.stop)
+        for name, value in (("last_saved", lambda: "2026-12-22"), ("KEY_FILE", self.folder / "registration.json")):
+            patcher = patch.object(backup, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
         with patch.object(forward, "FORWARD_DIR", self.folder), patch.object(forward, "log_picks", side_effect=OSError("offline")):
             self.assertEqual(cli._log_model_picks(self.folder)["state"], "failed")
         self.assertIn("Model picks: failed", (self.folder / "briefing.md").read_text())
         with patch.object(forward, "FORWARD_DIR", self.folder), patch.object(forward, "log_picks", return_value={"state": "logged", "picks": 31}) as call:
             cli._log_model_picks(self.folder)
-        call.assert_called_once_with(workspace=self.folder, saved=backup.saved_session)
+        call.assert_called_once_with(workspace=self.folder, attempts=3, saved=backup.saved_session)
         self.assertIn("Model picks: logged 31", (self.folder / "briefing.md").read_text())
         self.assertIn("Backup holds prices through: 2026-12-22", (self.folder / "briefing.md").read_text())
         with patch.object(forward, "FORWARD_DIR", self.folder / "none"):

@@ -18,6 +18,7 @@ import pandas as pd
 from .. import SCORE_VERSION, THRESHOLD
 from ..calendar import calendar, completed_session, sessions_between
 from ..core import OUTCOME_VERSION
+from ..discovery import read_registry
 from ..storage import DEFAULT_WORKSPACE, ROOT, atomic_text, read_csv, save_csv, save_json, writer_lock
 from . import MARKET_DIR, events, market, model
 
@@ -109,7 +110,7 @@ def load(folder=FORWARD_DIR):
 
 def universe(workspace):
     """Listed common stocks last seen at or under $10, or too new for discovery to have priced."""
-    state = json.loads((Path(workspace) / "candidates.json").read_text(encoding="utf-8"))
+    state = read_registry(workspace)
     kinds = {r["symbol"]: r["security_type"] for r in state["identities"]}
     latest = pd.DataFrame(state["observations"])[["ticker", "as_of", "latest_price"]].sort_values("as_of").groupby("ticker").tail(1)
     latest = latest[latest.as_of.eq(latest.as_of.max())]

@@ -13,7 +13,7 @@ import pandas as pd
 
 from . import SCORE_VERSION
 from .calendar import calendar, completed_session, sessions_between
-from .discovery import read_registry
+from .discovery import read_registry, save_registry
 from .pipeline import HEALTHY, HISTORY, fetch_bars, observe, record_bars, utcnow, write_report
 from .storage import read_csv, save_csv, save_json, upsert_observations, writer_lock
 
@@ -107,7 +107,7 @@ def catch_up(workspace, through=None, prices_dir=None, fetch=fetch_bars):
                     {"session": s, "captured_at": utcnow(), "tickers": t, "reconstructed": True}
                     for s, t in rebuilt.items() if s not in have]
                 registry["universe_snapshots"].sort(key=lambda r: r["session"])
-                save_json(workspace / "candidates.json", registry)
+                save_registry(workspace, registry)
             write_report(workspace)
     return {"state": "complete", "recovered": len(recovered), "still_missing": missing,
             "alerts": sum(r["scan_status"] == "alert" for r in recovered),

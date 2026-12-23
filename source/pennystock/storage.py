@@ -11,12 +11,16 @@ DEFAULT_WORKSPACE = ROOT / "runs" / "observatory_v2"
 
 
 def atomic_text(path, text):
+    atomic_bytes(path, text.encode("utf-8"))
+
+
+def atomic_bytes(path, data):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(prefix=".writing-", dir=path.parent)
     try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="") as f:
-            f.write(text)
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
             f.flush()
             os.fsync(f.fileno())
         os.replace(tmp, path)
