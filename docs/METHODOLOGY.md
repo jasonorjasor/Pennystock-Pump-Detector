@@ -72,7 +72,7 @@ Successful observations and finalized outcomes are immutable for a ticker, sessi
 
 ## Social evidence
 
-Social evidence is accepted through validated, permitted JSON exports. There is no live collector. Each record preserves source, query scope, publication time, collection time, import time, evidence URL, resolution method, and coverage status.
+This section covers the older manual import. The live collector is described under Social tracker in the README. Manual evidence is accepted through validated, permitted JSON exports. Each record preserves source, query scope, publication time, collection time, import time, evidence URL, resolution method, and coverage status.
 
 Supported coverage states are `complete`, `not_collected`, `unavailable`, and `failed`. Only a fully covered query interval with no resolved posts is a confirmed zero. Four complete preceding windows are required for a baseline.
 
@@ -90,12 +90,12 @@ Social and market scores are never merged. Their joined research labels are:
 
 Workspaces use atomic file replacement and a single writer lock. Scan attempts retain manifests, input-bar snapshots, hashes, status, timestamps, provider mode, and rule versions. This design is intended for one local writer. Concurrent or high-volume collection should use transactional storage.
 
-The current rules have not established predictive advantage. Reliable evaluation requires prospective alerts, fixed outcomes, quiet comparisons, adequate coverage, and chronological comparisons with simple baselines. Machine learning should only be considered after enough reviewed prospective events exist to evaluate it honestly.
+Alerts mark days with a higher rate of sharp falls than ordinary days, but the score does worse than ranking by volatility alone, and no trading profit has been established. Results and their limits are in [Decisions](DECISIONS.md).
 
 ## Prospective evaluation
 
 The first routine daily run registers a 60-session, approximately 12-week study in its workspace. Market-score and outcome versions and the alert threshold are frozen. Changing them requires a separate workspace.
 
-For each completed session, the system prospectively records two simple controls from the same successfully scanned approved universe: the greatest volume ratio and the largest one-session return. These selections receive the same fixed ten-session price-pattern outcomes as market alerts. Study status reports coverage and comparisons at 10-, 30-, and 60-session gates. These controls measure whether the full score adds useful separation beyond simpler ranking rules; they do not provide causal evidence of manipulation.
+For each completed session, the system prospectively records two simple controls from the same successfully scanned approved universe: the greatest volume ratio and the largest one-session return. These selections receive the same fixed ten-session price-pattern outcomes as market alerts. Study status reports coverage and comparisons at 10-, 30-, and 60-session gates. Sessions missed by the scheduled run are scanned later with the same frozen rules and the universe as it stood at that session's close. Any row recorded after the next session's open counts as late. Late alerts are reported as their own cohort and never enter the prospective one. A separate forward test logs a frozen model's picks for the whole low-priced market in `runs/forward_v1`; it reads the study's candidate list and never writes to the study. These controls measure whether the full score adds useful separation beyond simpler ranking rules; they do not provide causal evidence of manipulation.
 
 Candidate approval and rejection require structured human review. The stored record covers security identity, liquidity, data quality, observed catalyst category, corporate-action status, evidence URL, and a specific written reason. An approval only admits the ticker to prospective monitoring.

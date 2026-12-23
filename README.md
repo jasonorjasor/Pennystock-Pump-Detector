@@ -2,6 +2,22 @@
 
 A local research application for finding unusual activity in low-priced U.S. equities, reviewing candidates, and measuring fixed-session outcomes. Market and social evidence remain separate and inspectable. Scores describe unusual observations; they are not fraud probabilities or trading recommendations.
 
+## What it found
+
+Results as of December 22, 2026. "Fell sharply" is one fixed ten-session rule used everywhere below.
+
+| Question | Answer |
+|---|---|
+| Do alerts logged in advance mark days that end badly? | Yes. 70% fell sharply (86 finished alerts), against 51% of ordinary days for the same tickers. |
+| Does that hold outside the watchlist? | Yes, but smaller. Across 2,133 tickers, 37% of 14,676 alerts fell sharply, against 21% of ordinary days for equally volatile stocks. |
+| Can a model do better? | Yes. With the same number of picks per day, gradient boosting hit 63%, the alert score 38%, and volatility alone 53%. |
+| Can you make money from it? | Not shown. Shorting every alert earns about nothing after 1% costs each way, before borrow fees. |
+| Does social media see it coming? | No sign of it. Bluesky posts rise on the alert day, not in the five sessions before. |
+
+The first row was recorded as it happened. The market and model rows look back over stocks still listed in late 2026, so companies that disappeared earlier are missing.
+
+**Live test in progress.** The model was frozen on December 23, 2026. It now logs its picks after each close, before the next open. One verdict comes after 60 finished sessions, in April 2027 at the earliest. The rules were [registered in advance](docs/forward_test_registration.json).
+
 ## Start here
 
 On Windows, from the project directory:
@@ -32,7 +48,7 @@ Copy-Item source/MAIN/watchlist.example.txt source/MAIN/watchlist.txt
 .\.venv\Scripts\python.exe observatory.py report
 ```
 
-`daily` uses the approved candidate registry, freezes the session's exact universe, scans it, updates fixed-session outcomes, refreshes readiness, and writes a briefing. It returns status 1 when market coverage is partial. The scanner defaults to the latest completed NYSE session plus a 30-minute completion buffer. Exchange holidays and early closes are respected.
+`daily` uses the approved candidate registry, freezes the session's exact universe, scans it, recovers sessions missed while the computer was off, retries failed prices, updates fixed-session outcomes, refreshes readiness, and writes a briefing. It returns status 1 when market coverage is partial. The scanner defaults to the latest completed NYSE session plus a 30-minute completion buffer. Exchange holidays and early closes are respected.
 
 Recommended schedule:
 
@@ -42,6 +58,8 @@ Recommended schedule:
 | Once or twice per week after `daily` | `observatory.py discover` | Find a new review batch |
 | After discovery | Streamlit dashboard | Review candidates and record decisions |
 | Weekly | `observatory.py candidates revalidate` | Flag listing, identity, data, and corporate-action issues |
+
+Recovered rows use the universe as it stood at that session's close. They are timestamped when they were made, so they count as late and stay out of the prospective result. `observatory.py catch-up` runs this step alone.
 
 Run the workflow consistently for at least 12 weeks before drawing conclusions about alert quality. A session with no alerts is a valid result.
 
@@ -68,7 +86,7 @@ Check the registered 12-week study without downloading data:
 .\.venv\Scripts\python.exe observatory.py study
 ```
 
-The study freezes `activity-v2`, its threshold, and the fixed outcome version for the workspace. Each daily run also freezes a volume-only and largest-gainer comparison selected from that session's successfully scanned approved universe. The dashboard shows progress toward the 10-, 30-, and 60-session review gates. Machine learning remains gated until at least 100 finalized research observations exist.
+The study freezes `activity-v2`, its threshold, and the fixed outcome version for the workspace. Each daily run also freezes a volume-only and largest-gainer comparison selected from that session's successfully scanned approved universe. The dashboard shows progress toward the 10-, 30-, and 60-session review gates. Progress counts sessions scanned before the next open, not days on the calendar. The study's alerts use no machine learning. The model below is tested separately and does not affect them.
 
 Discovery reads official Nasdaq Trader symbol directories, applies security-type exclusions, computes `discovery-v1` features, and nominates no more than ten symbols. Human approval is required before a symbol enters routine scans. Approval means “include this security in future research scans.” A session's universe remains frozen, so approvals made afterward begin with the next uncaptured completed session.
 
@@ -86,6 +104,58 @@ Live commands download data from Yahoo through yfinance. An old historical run s
 
 The existing `source/MAIN/` scripts remain compatibility entrypoints. Historical analysis now writes a new v2 run with `MASTER_OUTCOMES.csv`, `ACTIVITY_EPISODES.csv`, and descriptive intervals. Old pump-named CSVs, PNG reports, and automatic cycle-prediction claims are not regenerated.
 
+## Market lab
+
+Tests the same alert rule on every listed common stock at $5 or less, backtests it with costs, and compares it with trained models.
+
+```powershell
+.\.venv\Scripts\python.exe observatory.py lab download
+.\.venv\Scripts\python.exe observatory.py lab build
+```
+
+`download` takes about ten minutes, saves as it goes, and resumes if interrupted. `build` takes about two minutes and writes `runs/market/results.json`.
+
+- The vectorized rules are tested to match the study's frozen scoring and outcome functions exactly.
+- Broken split adjustments are found by a price jump that arrives with falling volume. They are corrected from the recorded split, or the history is cut there.
+- Alerts are compared with ordinary days in the same month and volatility tenth.
+- The backtest enters at the next open, holds one position per ticker, and reports a range of trading costs and borrow fees. It has no data on whether shares could be borrowed.
+- Models are retrained each quarter on days whose outcomes had already finished. Settings were fixed before the first run.
+- Intervals take the wider of resampling whole tickers and resampling 20-session blocks. Model intervals use the blocks.
+
+### Forward test
+
+```powershell
+.\.venv\Scripts\python.exe observatory.py lab freeze    # once: train, save and register the rules
+.\.venv\Scripts\python.exe observatory.py lab log       # log the latest session; `daily` does this automatically
+.\.venv\Scripts\python.exe observatory.py lab forward   # check the record and show progress
+```
+
+- `freeze` works once per folder. Logging stops if the model file, the feature code or the predictions change.
+- Nothing is logged after the next session opens. Missed sessions stay missed.
+- Each entry is sealed with a hash of the entry before it, so edited or deleted sessions are detected.
+- If fewer than 90% of stocks have a closing price, it retries, then logs nothing.
+- The question, the 60-session target and the pass rule are written to `runs/forward_v1/registration.json` before the first pick.
+
+## Social tracker
+
+Measures whether people talk about these stocks before an alert or only after it.
+
+```powershell
+.\.venv\Scripts\python.exe observatory.py social collect
+.\.venv\Scripts\python.exe observatory.py social halts
+.\.venv\Scripts\python.exe observatory.py social build
+```
+
+`collect` fetches Bluesky cashtag posts for every scanned ticker and Reddit mention counts from ApeWisdom. It needs no API keys, fills gaps in its own history, and records failed windows as missing rather than as zero. `halts` adds Nasdaq trading halts, at the feed's limit of one request a minute. `build` writes a self-contained results page to `runs/site/index.html`.
+
+- Attention is distinct accounts per session, scored against the ticker's own last 20 sessions with a Gamma-Poisson model, which holds up when most days are zero.
+- Posts made after the close count toward the next session.
+- Accounts that repeat one template are labelled as automated, and results are shown with and without them.
+- Intervals resample whole tickers.
+- Accounts and post IDs are stored only as salted hashes, and post links are not kept. The page contains aggregates only.
+
+StockTwits and Reddit are not collected directly, because their terms require approval.
+
 ## How it works
 
 - One shared score with prior-session baselines and a strict `score > 50` threshold; maximum 130 points.
@@ -98,7 +168,7 @@ The existing `source/MAIN/` scripts remain compatibility entrypoints. Historical
 - Coverage-aware imported social evidence and separate combined-evidence classifications.
 - Separate legacy display and optional reconstruction workflow.
 
-See [Methodology](docs/METHODOLOGY.md) for scoring, candidate selection, outcomes, and limitations. See [Data formats](docs/DATA_FORMATS.md) for workspace files and the social import contract.
+See [Decisions](docs/DECISIONS.md) for why it works this way and where it is weak. See [Methodology](docs/METHODOLOGY.md) for scoring, candidate selection, outcomes, and limitations. See [Data formats](docs/DATA_FORMATS.md) for workspace files and the social import contract.
 
 ## Verification
 
@@ -106,7 +176,7 @@ See [Methodology](docs/METHODOLOGY.md) for scoring, candidate selection, outcome
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-The current suite contains 72 fixed-data tests, including Streamlit interaction, discovery ranking, review gates, universe snapshots, social coverage, and repeatable daily runs. Local validation used Python 3.14.3. CI is configured for Python 3.12 and 3.14. `requirements-tested.txt` pins the tested direct dependencies; it is not a full transitive lockfile.
+The suite runs offline on fixed data, including the market lab, missed-session recovery, the social tracker, Streamlit interaction, discovery ranking, review gates, universe snapshots, social coverage, and repeatable daily runs. Local validation used Python 3.14.3. CI is configured for Python 3.12 and 3.14. `requirements-tested.txt` pins the tested direct dependencies; it is not a full transitive lockfile.
 
 ## Legacy code
 

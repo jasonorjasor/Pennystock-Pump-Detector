@@ -1,0 +1,207 @@
+# Decisions
+
+Why this project works the way it does, what else was considered, and where each choice is weak. Numbers are as of December 23, 2026.
+
+## The short version
+
+Penny stocks spike and then often crash. This project flags the spikes, records each alert before the outcome is known, and measures what happens over the next ten trading sessions.
+
+- On the watchlist, 70% of alerts fell sharply, against 51% of ordinary days.
+- Across the whole market the effect is smaller but still there: 37% against 21% for equally volatile stocks.
+- A trained model picks better than the hand-written score: 63% against 38%.
+- None of this has been shown to make money after costs.
+- The model is now in a live test, with the pass rule fixed in advance.
+
+## Study design
+
+### 1. Record alerts before the outcome is known
+
+**Choice.** The scoring rules, the alert threshold and the outcome rule were frozen on September 11, 2026. Alerts are timestamped when they are made.
+
+**Why.** A backtest can be adjusted, even by accident, until it looks good. An alert logged before the next market open cannot be. All 110 alerts in the main result were logged in time.
+
+**Weak spot.** The comparison with ordinary days was added later. The alerts were made in advance, but that comparison was not registered in advance.
+
+### 2. One fixed rule for "fell sharply"
+
+**Choice.** A stock fell sharply if, measured from the alert day's close, it was down more than 10% after one session, 15% after five or 20% after ten, closed more than 25% down at any point, or turned a gain above 5% at session five into a loss above 5% by session ten.
+
+**Why.** One rule for alerts, ordinary days, the backtest and the model means every number can be compared.
+
+**Weak spot.** Jumpy stocks trip this rule more often whatever the reason. That is why decisions 4 and 13 exist.
+
+### 3. Say "price pattern", not "pump and dump"
+
+**Choice.** Results describe price behaviour. Nothing here is called fraud or manipulation.
+
+**Why.** Daily prices cannot show intent. A stock can spike on news and fall on a share offering without anyone manipulating it.
+
+### 4. Compare against equally volatile stocks
+
+**Choice.** Each market-wide alert is compared with ordinary days from the same month and the same tenth of prior volatility.
+
+**Why.** A 37% rate means nothing without knowing what normal is. Matching on volatility removes the easiest explanation. Alerts still add 16 points, with a 95% interval of 14 to 17.
+
+**Weak spot.** Matching covers month and volatility only. News, share offerings and company size could still explain part of the gap.
+
+### 5. Do not treat repeat alerts as independent
+
+**Choice.** Confidence intervals resample whole tickers or whole 20-session blocks. The market comparison and backtest use whichever is wider. The watchlist result resamples tickers, and the model results use blocks.
+
+**Why.** Five alerts on one stock in two weeks are close to one event. Counting them as five makes a result look more certain than it is.
+
+### 6. Recover missed days, but count them separately
+
+**Choice.** The daily job goes back for sessions it missed, using the watchlist as it stood that day. Anything recorded after the next open is marked late and kept out of the main result.
+
+**Why.** 14 of 72 sessions had no usable scan at the time. Nine were Fridays the computer was off, so the gaps were not random. Recovering them fills the record, and separating them keeps the "logged in advance" claim true.
+
+## Data
+
+### 7. Yahoo prices through yfinance
+
+**Choice.** Free daily prices, with heavy checking.
+
+**Why.** It costs nothing and covers thousands of small stocks.
+
+**Weak spot.** It is unofficial and has real faults. It sometimes publishes a day with volume but no price, and it mishandles some stock splits. It also has little on companies that were delisted, so the market test covers only stocks still listed in late 2026. That probably understates how often prices collapse. A paid database that keeps delisted companies would fix this.
+
+### 8. Repair broken splits, or cut the history
+
+**Choice.** A price that triples or more overnight while volume *falls* is treated as a missed reverse split. If a recorded split explains the jump, earlier prices are corrected. If not, the history is cut there, so no return is measured across it.
+
+**Why.** An unadjusted 1-for-50 split looks like a 4,900% gain. Real spikes come with a surge in volume, which is what separates the two. This found 65 breaks: 30 corrected and 35 cut. Ten-session gains above 900% dropped from 162 rows to 23.
+
+**Weak spot.** Splits smaller than about 1-for-3 would slip through.
+
+### 9. Judge price limits by what the stock traded at that day
+
+**Choice.** The $5 limit uses the price on the day, not today's split-adjusted history.
+
+**Why.** After a 1-for-20 reverse split, adjusted history shows a $0.40 stock as $8. Filtering on that would quietly remove the companies in the worst shape.
+
+### 10. Missing is not zero
+
+**Choice.** A failed download is stored as missing, never as "no activity".
+
+**Why.** Zeros would make quiet days look real and the next normal day look unusual.
+
+### 11. Use only sources that allow it
+
+**Choice.** Bluesky, ApeWisdom's Reddit counts and Nasdaq's trading-halt feed, the last at its limit of one request a minute.
+
+**Why.** StockTwits answers without a key, but its terms prohibit automated collection without written approval. Reddit requires approval, and FINRA's site terms restrict automated collection. Working code is not permission.
+
+**Weak spot.** Bluesky is a small part of the conversation about these stocks. The social result does not cover Reddit threads, Discord or Telegram.
+
+## Social tracker
+
+### 12. Count accounts, and compare each stock with itself
+
+**Choice.** Attention is the number of different accounts posting in a session, scored against that ticker's own last 20 sessions with a Gamma-Poisson model. Results are shown with and without automated accounts.
+
+**Why.** One bot posting fifty times is not fifty people. Most of these stocks have zero posts on most days, where averages and z-scores break down. Seven automated accounts wrote 29% of the posts.
+
+**Result.** Talk rises on the alert day (+0.71 accounts, interval +0.35 to +1.07), not in the five sessions before (−0.03, interval −0.14 to +0.09).
+
+**Privacy.** Account names and post IDs are stored only as salted hashes, and the results page shows totals only.
+
+## Model and backtest
+
+### 13. Make the model beat a one-line rule
+
+**Choice.** Every method gets the same number of picks each day. "Pick the most volatile stocks" is included as a competitor.
+
+**Why.** Beating a weak baseline proves little. This comparison also exposed a problem with the original score:
+
+| Method | Picks that fell sharply |
+|---|---|
+| Alert score | 38% |
+| Most volatile stocks | 53% |
+| Logistic regression | 62% |
+| Gradient-boosted trees | 63% |
+
+The hand-written score loses to plain volatility. The best model beats volatility by 10 points, with an interval of 9 to 12.
+
+### 14. Train on the past, test on the future
+
+**Choice.** Each quarter is predicted by a model trained only on earlier days. Training stops ten sessions before the test quarter starts.
+
+**Why.** A random split would put neighbouring days, with overlapping outcomes, on both sides. The gap removes that overlap.
+
+**Checks.** Deleting all later data changed none of the inputs for 642 stocks on a test day. Models trained on shuffled answers ranked no better than chance, with an average AUC near 0.49.
+
+**Weak spot.** The same tickers appear in training and testing, at different times.
+
+### 15. Simple models, never tuned
+
+**Choice.** Logistic regression and gradient-boosted trees, with settings picked once before the first run.
+
+**Why.** Tuning against test results is a common way to fool yourself. The two models score almost the same, which suggests the signal is in the inputs and not in a clever algorithm. A neural network would be harder to explain, with no sign that it is needed.
+
+### 16. A small purpose-built backtest
+
+**Choice.** About 100 lines, instead of vectorbt, backtesting.py or zipline.
+
+**Why.** Those tools suit strategies that trade bar by bar. This question is simpler: enter after an alert, leave ten sessions later. Entry is at the next open, because the alert does not exist until after the close. Only one position per ticker is held at a time.
+
+### 17. Report that it does not clearly make money
+
+**Choice.** Show a range of trading costs and borrow fees, including the ones that lose.
+
+**Why.** Most alerts fall, but the biggest 1% rose 218% on average. Shorting every alert averages +2.1% before costs, with an interval that includes zero, and +0.2% after 1% costs each way. The model's picks average +6.9% if shares are free to borrow and −5.0% at a 300% yearly fee.
+
+**Weak spot.** There is no data on whether the shares could be borrowed, or at what price. The fees are examples.
+
+### 18. Freeze the model and test it live
+
+**Choice.** The model was frozen on December 23, 2026. It logs picks after each close and refuses to log once the next session opens. One verdict comes after 60 finished sessions. It passes only if its lead over the alert score has a 95% interval above zero.
+
+**Why 60.** In past results, every 60-session stretch was long enough to show the lead. At 20 sessions, only 37% were.
+
+**Why it can be checked.** Each entry contains a hash of the one before it, so an edited or deleted day is detected. The rules and the model's fingerprint are in [forward_test_registration.json](forward_test_registration.json), published before the first outcome was known.
+
+**Weak spot.** Hashes stored on one computer only prove something to a person who already has an earlier one. Publishing the latest hash regularly would close that gap.
+
+## Engineering
+
+### 19. Keep one definition of each rule
+
+**Choice.** The market-wide code is a fast rewrite of the study's scoring and outcome rules. Tests require both versions to give identical answers.
+
+**Why.** Scoring millions of rows one ticker at a time is slow, but two versions of a rule can drift apart. In a check on real data, scores matched on all 34,668 ticker-days compared, and outcomes on all 432.
+
+### 20. Protect the live study from new code
+
+**Choice.** New steps run last in the daily job, after the day's alerts are saved, and a failure in them cannot stop it. Successful records are never overwritten.
+
+**Why.** The study's data was collected as it happened and cannot be collected again.
+
+### 21. Plain files and one static page
+
+**Choice.** SQLite, Parquet, CSV and JSON on disk, plus a results page that is a single HTML file.
+
+**Why.** One person runs this on one computer. A server or cloud database would add upkeep without improving any result.
+
+## Hard questions
+
+**Isn't 70% just because you picked wild stocks?**
+Partly. Ordinary days on the same stocks fall sharply 51% of the time, so the fair number is the 18-point gap, with an interval of 8 to 28. Across the whole market the rate is 37%.
+
+**Why is the alert threshold 50?**
+The points and the cutoff are hand-set, not fitted. They were frozen so they could be tested honestly. The test shows they are not very good: stocks scoring 1 to 20 fell sharply 32% of the time, and those scoring 21 to 50 only 28%, so a higher score does not always mean more risk.
+
+**Did the model just learn volatility?**
+Much of it, yes. Volatility alone reaches 53%. The model's extra 10 points are what it adds beyond that.
+
+**Could you trade this?**
+Not based on this evidence. A few huge spikes erase most of the gain from shorting, and there is no borrow data.
+
+**What is the biggest flaw?**
+The market history leaves out companies that were delisted before late 2026. The live test does not have that problem, because it follows whatever is listed on the day.
+
+**What would you do differently?**
+Register the ordinary-day and volatility comparisons on day one, and run the collector somewhere that is always on.
+
+**What if the live test fails?**
+It gets reported. The rule was written down first so that either answer means something.

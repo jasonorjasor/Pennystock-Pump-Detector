@@ -1,0 +1,44 @@
+{
+  "frozen_at": "2026-12-23T08:37:37.346038+00:00",
+  "model_sha256": "dacfbae2c1fc5a64891e6413b94b8ded300740eef23febbe9590e407691f9783",
+  "trained_on": {
+    "first": "2024-07-03",
+    "last": "2026-12-08",
+    "ticker_days": 429921
+  },
+  "features": [
+    "price",
+    "dollar_volume",
+    "vol_ratio",
+    "vol_trend",
+    "prior_volatility",
+    "volatility",
+    "score",
+    "vol_z",
+    "return",
+    "price_z",
+    "gap_up",
+    "return_5d",
+    "return_20d",
+    "close_location",
+    "recent_alerts",
+    "recent_reverse_split"
+  ],
+  "score_version": "activity-v2",
+  "threshold": 50,
+  "outcome_version": "reversal-10s-v2",
+  "universe": "Listed common stocks and ADRs at $5 or less, trading $250,000 on a typical day",
+  "picks": "Each ranking picks as many stocks per session as there were alerts that session",
+  "comparisons": {
+    "primary": "boosted minus score, share of picks that fell sharply",
+    "secondary": "boosted minus volatility_only, share of picks that fell sharply"
+  },
+  "verdict": "On the first 60 finished sessions. Confirmed if the 95% interval is above zero. Earlier numbers are provisional.",
+  "interval": "Paired difference, t interval over blocks of 10 logged sessions",
+  "versions": {
+    "python": "3.14.3",
+    "scikit-learn": "1.10.0",
+    "pandas": "2.3.3",
+    "numpy": "2.3.4"
+  }
+}
