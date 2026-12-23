@@ -9,10 +9,14 @@ import time
 import pandas as pd
 from . import SCORE_VERSION, OUTCOME_VERSION, THRESHOLD
 from .calendar import completed_session, outcome_sessions, sessions_between
-from .core import (normalize_bars, calculate_pump_score, explain, assign_tiers,
+from .core import (normalize_bars, valid_bars, calculate_pump_score, explain, assign_tiers,
                    resolve_universe, outcome_from_bars, metrics)
 from .storage import (ROOT, DEFAULT_WORKSPACE, writer_lock, save_csv, save_json, read_csv,
                       latest_historical_run, upsert_observations)
+
+
+HEALTHY = ["alert", "no_signal"]
+HISTORY = pd.Timedelta(days=100)
 
 
 def utcnow():
@@ -35,6 +39,16 @@ def validate_ticker(ticker):
         raise ValueError(f"Invalid ticker: {ticker!r}")
 
 
+def _finished(bars, end):
+    """Whether the last session before `end` has a usable bar.
+
+    The provider sometimes returns volume with no price for the newest session. Caching
+    that answer would make every retry read the same broken bar.
+    """
+    expected = sessions_between(pd.Timestamp(end) - pd.Timedelta(days=10), pd.Timestamp(end) - pd.Timedelta(days=1))
+    return expected.empty or (expected[-1] in bars.index and bool(valid_bars(bars.loc[[expected[-1]]]).all()))
+
+
 def fetch_bars(ticker, start, end, prices_dir=None):
     """end is exclusive. Offline files must use one consistent adjustment basis."""
     validate_ticker(ticker)
@@ -54,9 +68,8 @@ def fetch_bars(ticker, start, end, prices_dir=None):
         data_cache = ROOT / "runs" / ".market_cache"
         cache_name = f"{provider_ticker.replace('^', 'INDEX-')}__{start_date}__{end_date}.csv"
         cache_path = data_cache / cache_name
-        if cache_path.exists():
-            raw = pd.read_csv(cache_path)
-        else:
+        raw = pd.read_csv(cache_path) if cache_path.exists() else None
+        if raw is None or not _finished(normalize_bars(raw, provider_ticker), end_date):
             error = None
             for attempt in range(3):
                 try:
@@ -72,8 +85,9 @@ def fetch_bars(ticker, start, end, prices_dir=None):
             else:
                 raise RuntimeError(f"Market data unavailable after 3 attempts: {error}")
             normalized = normalize_bars(raw, provider_ticker)
-            from .storage import atomic_text
-            atomic_text(cache_path, normalized.reset_index().to_csv(index=False))
+            if _finished(normalized, end_date):
+                from .storage import atomic_text
+                atomic_text(cache_path, normalized.reset_index().to_csv(index=False))
     bars = normalize_bars(raw, provider_ticker if not prices_dir else ticker)
     return bars[(bars.index >= pd.Timestamp(start)) & (bars.index < pd.Timestamp(end))]
 
@@ -83,6 +97,19 @@ def record_bars(path, bars):
     from .storage import atomic_text
     atomic_text(path, text)
     return sha256(text.encode("utf-8")).hexdigest()
+
+
+def observe(bars, day, grid):
+    """Score one ticker for one session. The only place a scan status is decided."""
+    if bars.empty or day not in bars.index:
+        return {"scan_status": "stale", "error": "No bar for intended session"}
+    latest = calculate_pump_score(bars.reindex(grid)).loc[day]
+    if not latest.eligible:
+        return {"scan_status": "invalid", "error": "Invalid bar or fewer than 21 valid baseline sessions"}
+    return {"scan_status": "alert" if latest.flag else "no_signal", "pump_score": int(latest.pump_score),
+            "alert_price": float(latest.Close), "volume": float(latest.Volume), "explanation": json.dumps(explain(latest)),
+            **{f: float(latest[f]) for f in ["vol_z", "vol_ratio", "vol_trend", "price_z", "gap_up", "volatility"]},
+            "daily_return": float(latest["return"])}
 
 
 def scan(workspace, session=None, historical_run=None, watchlist=None,
@@ -138,7 +165,7 @@ def scan(workspace, session=None, historical_run=None, watchlist=None,
                     "universe_snapshot_session": daystr if mode == "approved" else None}
         save_json(folder / "manifest.json", manifest)
         rows = []
-        start = day - pd.Timedelta(days=100)
+        start = day - HISTORY
         grid = sessions_between(start, day)
         for member in universe:
             ticker = member["ticker"]
@@ -147,19 +174,7 @@ def scan(workspace, session=None, historical_run=None, watchlist=None,
             try:
                 bars = fetch_bars(ticker, start, day + pd.Timedelta(days=1), prices_dir)
                 row["bars_sha256"] = record_bars(folder / "bars" / f"{ticker}.csv", bars)
-                if bars.empty or day not in bars.index:
-                    row.update(scan_status="stale", error="No bar for intended session")
-                else:
-                    scored = calculate_pump_score(bars.reindex(grid))
-                    latest = scored.loc[day]
-                    if not latest.eligible:
-                        row.update(scan_status="invalid", error="Invalid bar or fewer than 21 valid baseline sessions")
-                    else:
-                        row.update(scan_status="alert" if latest.flag else "no_signal",
-                                   pump_score=int(latest.pump_score), alert_price=float(latest.Close),
-                                   volume=float(latest.Volume), explanation=json.dumps(explain(latest)),
-                                   **{f: float(latest[f]) for f in ["vol_z", "vol_ratio", "vol_trend", "price_z", "gap_up", "volatility"]},
-                                   daily_return=float(latest["return"]))
+                row.update(observe(bars, day, grid))
             except Exception as exc:
                 row.update(scan_status="fetch_failed", error=f"{type(exc).__name__}: {exc}")
             rows.append(row)

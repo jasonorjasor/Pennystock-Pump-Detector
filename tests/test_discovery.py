@@ -110,7 +110,9 @@ class DiscoveryTests(unittest.TestCase):
         self.assertEqual(len(observations), 1)
         baselines = pd.read_csv(self.workspace / "baseline_outcomes.csv")
         self.assertEqual(len(baselines), 2)
-        self.assertEqual(study_report(self.workspace, self.session)["completed_sessions"], 1)
+        # This 2025 session is scanned today, long after the next open, so it is not an on-time session.
+        report = study_report(self.workspace, self.session)
+        self.assertEqual((report["elapsed_sessions"], report["completed_sessions"], report["recovered_sessions"]), (1, 0, 1))
 
     def test_structured_review_is_required_and_preserved(self):
         discover(self.workspace, self.session, symbols_dir=self.symbols, prices_dir=self.prices)

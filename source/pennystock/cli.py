@@ -17,6 +17,12 @@ def daily(workspace=DEFAULT_WORKSPACE, session=None, prices_dir=None, watchlist=
     ensure_study(workspace, session)
     scan_result = scan(workspace, session=session, watchlist=watchlist, mode="approved", prices_dir=prices_dir)
     record_baselines(workspace, scan_result["session"])
+    # Today's scan is already saved, so a problem with old sessions cannot cost a new one.
+    from .catchup import catch_up
+    try:
+        caught_up = catch_up(workspace, through=scan_result["session"], prices_dir=prices_dir)
+    except Exception as exc:
+        caught_up = {"state": "failed", "recovered": 0, "error": f"{type(exc).__name__}: {exc}"}
     track_result = track(workspace, as_of=session, prices_dir=prices_dir)
     baseline_result = track_baselines(workspace, as_of=session, prices_dir=prices_dir)
     readiness = research_readiness(workspace)
@@ -24,11 +30,12 @@ def daily(workspace=DEFAULT_WORKSPACE, session=None, prices_dir=None, watchlist=
     candidates = list_candidates(workspace, "needs_review")
     social_failures = sum(r["coverage_status"] not in {"complete", "not_collected"} for r in readiness["rows"])
     result = {"state": "partial" if partial else "complete", "scan": scan_result,
-            "tracking": track_result, "baseline_tracking": baseline_result, "readiness": readiness,
+            "tracking": track_result, "baseline_tracking": baseline_result, "catch_up": caught_up, "readiness": readiness,
             "briefing": str(Path(workspace) / "briefing.md")}
     job = {"kind": "daily", "started_at": started, "finished_at": utcnow(), "state": result["state"],
            "session": scan_result["session"], "score_version": scan_result["score_version"],
-           "attempt_id": scan_result["attempt_id"], "errors": scan_result.get("counts", {}).get("fetch_failed", 0)}
+           "attempt_id": scan_result["attempt_id"], "errors": scan_result.get("counts", {}).get("fetch_failed", 0),
+           "catch_up": caught_up}
     with writer_lock(workspace):
         path = Path(workspace) / "daily_jobs.json"
         jobs = json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
@@ -41,7 +48,8 @@ def daily(workspace=DEFAULT_WORKSPACE, session=None, prices_dir=None, watchlist=
             f"Session: {scan_result['session']}\n\nScan coverage: {scan_result['state']} {scan_result.get('counts', {})}\n\n"
             f"Recorded alerts: {summary['total']}\n\nPending outcomes: {summary['pending']}\n\n"
             f"Candidates awaiting review: {len(candidates)}\n\nSocial coverage failures: {social_failures}\n\n"
-            f"Study progress: {study['completed_sessions']}/{study['target_sessions']} completed sessions\n\n"
+            f"Study progress: {study['completed_sessions']}/{study['target_sessions']} sessions scanned on time\n\n"
+            f"Recovered late today: {caught_up['recovered']}\n\n"
             f"Next evaluation gate: {study['next_gate']}\n\n"
             "Scores describe unusual evidence; they are not fraud probabilities or investment advice.\n")
     return result
@@ -141,6 +149,9 @@ def main(argv=None):
     cr = cs.add_parser("revalidate")
     cr.add_argument("--workspace", type=Path, default=DEFAULT_WORKSPACE)
     cr.add_argument("--as-of")
+    cu = sub.add_parser("catch-up", help="Recover missed sessions and retry failed prices")
+    cu.add_argument("--workspace", type=Path, default=DEFAULT_WORKSPACE)
+    cu.add_argument("--through", help="Latest session; earlier ones are checked")
     study = sub.add_parser("study", help="Read the registered prospective-study status and baseline comparison")
     study.add_argument("--workspace", type=Path, default=DEFAULT_WORKSPACE)
     study.add_argument("--as-of")
@@ -171,7 +182,8 @@ def main(argv=None):
         else:
             from .discovery import discover, nominate_from_social
             from .study import study_report
-            result = {"scan": scan, "track": track, "import-legacy": import_legacy,
+            from .catchup import catch_up
+            result = {"catch-up": catch_up, "scan": scan, "track": track, "import-legacy": import_legacy,
                   "backtest": backtest, "analyze": analyze_existing, "demo": demo, "report": report,
                   "universe-init": universe_init, "social-import": social_import,
                   "universe-update": universe_update,

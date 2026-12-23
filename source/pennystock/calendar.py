@@ -18,6 +18,16 @@ def outcome_sessions(day):
     return sessions_between(day, day + pd.Timedelta(days=45))[:11]
 
 
+def logged_late(sessions, stamps):
+    """True where a record was made at or after the open of the next session."""
+    sessions = pd.DatetimeIndex(sessions)
+    if sessions.empty:
+        return pd.Series(dtype=bool).to_numpy()
+    opens = calendar().schedule(start_date=sessions.min(), end_date=sessions.max() + pd.Timedelta(days=10)).market_open
+    following = pd.DatetimeIndex(opens.iloc[opens.index.searchsorted(sessions, side="right")])
+    return pd.DatetimeIndex(pd.to_datetime(stamps, utc=True, format="ISO8601")) >= following
+
+
 def completed_session(requested=None, now=None, delay_minutes=30):
     now = pd.Timestamp.now(tz="UTC") if now is None else pd.Timestamp(now)
     if now.tzinfo is None:
