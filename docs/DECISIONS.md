@@ -179,9 +179,9 @@ The hand-written score loses to plain volatility. The best model beats volatilit
 
 ### 21. Plain files and one static page
 
-**Choice.** SQLite, Parquet, CSV and JSON on disk, plus a results page that is a single HTML file.
+**Choice.** SQLite, Parquet, CSV and JSON on disk, plus a results page that is a single HTML file. The discovery history is one compressed file per day, checked by hash.
 
-**Why.** One person runs this on one computer. A server or cloud database would add upkeep without improving any result.
+**Why.** One person runs this. A server or cloud database would add upkeep without improving any result. The history used to be a single 181 MB file, rewritten on every change. Split by day it is 18 MB, and finished days are never written again.
 
 ### 22. Lock the software in Docker
 
@@ -206,6 +206,16 @@ The hand-written score loses to plain volatility. The best model beats volatilit
 **Why.** On December 23, 2026, Yahoo had no prices for the day before, even for Apple. The first version checked only the newest day, so it would have ranked 4 stocks instead of about 770 and sealed that into the record. Testing the backup on real data exposed this minutes before the first live run.
 
 **Weak spot.** Such a session is lost. It happened on 1 of the 55 evenings the original study had saved.
+
+### 25. Let any run finish the job
+
+**Choice.** The cloud job does not assume it runs once a day, on time. Each run looks at what the last session still needs, does only that, and saves the result to a private repository.
+
+**Why.** Free schedulers run late, run twice or skip a day. If running again is always safe, four cheap attempts a day replace one fragile one. Data stays private because the prices may not be republished; the code stays public.
+
+**Why not a server.** A free server would need an account with a card, updates and monitoring. This job works for a few minutes a day.
+
+**Weak spot.** The cloud and the main computer download prices separately, so small differences are possible. Both run side by side and are compared before the cloud takes over. Until then, the main computer's log is the official one.
 
 ## Hard questions
 

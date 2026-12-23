@@ -153,6 +153,15 @@ docker run --rm --entrypoint python microcap-observatory -m unittest discover -s
 - Files are encrypted before upload, because the price data may not be republished. The key stays on the main computer.
 - A missed session is only added before later ones are logged, never behind them.
 
+## Running it in the cloud
+
+```powershell
+.\.venv\Scripts\python.exe observatory.py cloud run                 # do whatever the last session still needs
+.\.venv\Scripts\python.exe observatory.py cloud compare <folder>    # check this record against another copy of runs/
+```
+
+A private repository holds the data and a scheduled job that runs this repository's Docker image after each close, then commits the result. GitHub may start a job late or skip it, so every run checks what is missing and does only that. The last try before the next open fails if the session is still unfinished.
+
 ## Social tracker
 
 Measures whether people talk about these stocks before an alert or only after it.
