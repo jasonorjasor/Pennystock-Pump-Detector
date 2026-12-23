@@ -2,12 +2,12 @@ name: Price backup
 # Saves each session's prices for the live test, in case the main computer is off that day.
 on:
   schedule:
-    - cron: '41 21 * * 1-5'  # soon after the close
-    - cron: '23 23 * * 1-5'  # again, if that run was late or prices were missing
+    # Later runs stop at once if the session is saved. Yahoo often blanks the newest prices after 00:00 UTC.
+    - cron: '33 21 * * 1-5'
+    - cron: '23 22 * * 1-5'
+    - cron: '13 23 * * 1-5'
     - cron: '37 11 * * 2-6'  # last chance before the next open
   workflow_dispatch:
-  push:
-    branches: [docker-cloud-backup]
 permissions:
   contents: read
   actions: read

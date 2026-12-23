@@ -133,7 +133,7 @@ Tests the same alert rule on every listed common stock at $5 or less, backtests 
 - `freeze` works once per folder. Logging stops if the model file, the feature code or the predictions change.
 - Nothing counts unless its prices were in hand before the next open. A session this computer missed is logged from the backup below, or stays missed.
 - Each entry is sealed with a hash of the entry before it, so edited or deleted sessions are detected.
-- If fewer than 90% of stocks have a closing price, it retries, then logs nothing.
+- The model needs 22 sessions of prices. If fewer than 90% of stocks are priced on any of them, it retries, then logs nothing.
 - The question, the 60-session target and the pass rule are written to `runs/forward_v1/registration.json` before the first pick.
 
 ## Docker and the price backup

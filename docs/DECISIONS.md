@@ -199,6 +199,14 @@ The hand-written score loses to plain volatility. The best model beats volatilit
 
 **Weak spot.** GitHub can run scheduled jobs late, and pauses them after 60 days without repository activity. The backup uses the same Yahoo prices, so it does not help if Yahoo itself is down. It covers the live test only, not the original study.
 
+### 24. Skip a session when an earlier day is missing
+
+**Choice.** A session is logged only if at least 90% of stocks have prices on each of the last 22 sessions, not just on the day itself.
+
+**Why.** On December 23, 2026, Yahoo had no prices for the day before, even for Apple. The first version checked only the newest day, so it would have ranked 4 stocks instead of about 770 and sealed that into the record. Testing the backup on real data exposed this minutes before the first live run.
+
+**Weak spot.** Such a session is lost. It happened on 1 of the 55 evenings the original study had saved.
+
 ## Hard questions
 
 **Isn't 70% just because you picked wild stocks?**
