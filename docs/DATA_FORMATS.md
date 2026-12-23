@@ -18,6 +18,7 @@ Generated workspaces live under `runs/` and are excluded from Git. JSON files us
 | `study.json` | Registered study start, frozen rule versions, and evaluation gates |
 | `baseline_outcomes.csv` | Prospective volume-only and largest-gainer selections and fixed outcomes |
 | `notes.json` | Local observation notes and evidence links |
+| `discovery/` | Discovery history, one compressed file per day |
 | `attempts/<id>/` | Attempt manifest, archived bars, hashes, and per-ticker results |
 
 The natural key for a market observation or outcome is ticker, session, and score version. The first successful observation and finalized outcome under that key are preserved.
@@ -34,6 +35,9 @@ The natural key for a market observation or outcome is ticker, session, and scor
 - `observations`: ticker, as-of time, market features, discovery score, collection status, and context flags
 - `universe_snapshots`: approved tickers captured for a market session
 - `revalidation_runs`: dated identity and data-health reviews
+- `files`: name and SHA-256 of every file in `discovery/`
+
+`identities` and `observations` grow by thousands of rows per scan, so they are stored in `discovery/<group>_<date>.json.gz`, one file per day. `read_registry` joins them back together and refuses a file whose contents no longer match its hash. An older registry with everything in `candidates.json` is still read, and is split the next time it is saved.
 
 `approved_watchlist.txt` is a generated newline-delimited export of approved symbols. `source/MAIN/watchlist.txt` remains a local manual seed or override. `source/MAIN/watchlist.example.txt` is the shareable template.
 
