@@ -183,6 +183,22 @@ The hand-written score loses to plain volatility. The best model beats volatilit
 
 **Why.** One person runs this on one computer. A server or cloud database would add upkeep without improving any result.
 
+### 22. Lock the software in Docker
+
+**Choice.** Every package is pinned by version and hash, and a Docker image rebuilds the same setup anywhere. The full test suite also runs inside it.
+
+**Why.** A frozen model is only frozen if the code around it is. The project used to borrow pandas and numpy from the computer's shared Python, so updating them for another project could have changed or stopped the live test. The model gives the same answers in the image as on the computer it was trained on.
+
+### 23. Back up prices, not picks
+
+**Choice.** After each close, a scheduled GitHub job encrypts and saves that session's prices. If the main computer was off, the next daily run logs the session from them.
+
+**Why.** The original study missed 14 of 72 sessions this way. Saving prices is enough: the model is frozen, so the same prices always give the same picks. Only the first upload counts, so there is never a choice between copies. GitHub records the upload time, which is better evidence than this computer's clock.
+
+**Why encrypted.** The repository is public and the prices may not be republished. The job only holds the public key, so there is no secret to leak.
+
+**Weak spot.** GitHub can run scheduled jobs late, and pauses them after 60 days without repository activity. The backup uses the same Yahoo prices, so it does not help if Yahoo itself is down. It covers the live test only, not the original study.
+
 ## Hard questions
 
 **Isn't 70% just because you picked wild stocks?**
@@ -196,6 +212,9 @@ Much of it, yes. Volatility alone reaches 53%. The model's extra 10 points are w
 
 **Could you trade this?**
 Not based on this evidence. A few huge spikes erase most of the gain from shorting, and there is no borrow data.
+
+**What happens if your computer is off?**
+A second machine has already saved that day's prices, before the next open. The next run turns them into the same picks. If both fail, the session is missed and stays missed.
 
 **What is the biggest flaw?**
 The market history leaves out companies that were delisted before late 2026. The live test does not have that problem, because it follows whatever is listed on the day.

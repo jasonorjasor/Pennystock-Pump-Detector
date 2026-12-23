@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "source"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from pennystock import cli
 from pennystock.calendar import sessions_between
-from pennystock.lab import events, forward, market, model
+from pennystock.lab import backup, events, forward, market, model
 from pennystock.tracker import site
 from test_lab import SESSIONS, history
 
@@ -178,13 +178,17 @@ class ForwardTests(unittest.TestCase):
 
     def test_a_forward_failure_never_reaches_the_daily_job(self):
         (self.folder / "briefing.md").write_text("Briefing\n")
+        github = patch.object(backup, "last_saved", return_value="2026-12-22")
+        github.start()
+        self.addCleanup(github.stop)
         with patch.object(forward, "FORWARD_DIR", self.folder), patch.object(forward, "log_picks", side_effect=OSError("offline")):
             self.assertEqual(cli._log_model_picks(self.folder)["state"], "failed")
         self.assertIn("Model picks: failed", (self.folder / "briefing.md").read_text())
         with patch.object(forward, "FORWARD_DIR", self.folder), patch.object(forward, "log_picks", return_value={"state": "logged", "picks": 31}) as call:
             cli._log_model_picks(self.folder)
-        call.assert_called_once_with(workspace=self.folder)
+        call.assert_called_once_with(workspace=self.folder, saved=backup.saved_session)
         self.assertIn("Model picks: logged 31", (self.folder / "briefing.md").read_text())
+        self.assertIn("Backup holds prices through: 2026-12-22", (self.folder / "briefing.md").read_text())
         with patch.object(forward, "FORWARD_DIR", self.folder / "none"):
             self.assertIsNone(cli._log_model_picks(self.folder))
 
