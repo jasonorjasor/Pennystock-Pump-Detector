@@ -173,7 +173,7 @@ The hand-written score loses to plain volatility. The best model beats volatilit
 
 ### 20. Protect the live study from new code
 
-**Choice.** New steps run last in the daily job, after the day's alerts are saved, and a failure in them cannot stop it. Successful records are never overwritten.
+**Choice.** New steps run only after the day's alerts are saved, and a failure in them cannot stop the job. Successful records are never overwritten.
 
 **Why.** The study's data was collected as it happened and cannot be collected again.
 
