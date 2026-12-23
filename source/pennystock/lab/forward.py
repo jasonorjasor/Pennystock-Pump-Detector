@@ -27,6 +27,7 @@ GRACE = 3  # Extra sessions to wait for a late or halted price before a session 
 HISTORY = pd.Timedelta(days=140)
 DOWNLOAD_BELOW = 10.0  # Twice the price limit, so a stock that halves in a day is still seen.
 MIN_COVERAGE = .9
+NEEDED = 22  # Sessions of closes behind one day's features. A gap in any of them empties the ranking.
 COMPARISONS = {"primary": ("boosted", "score"), "secondary": ("boosted", "volatility_only")}
 
 
@@ -189,11 +190,12 @@ def settle(folder, long):
 
 
 def _coverage(long, day):
-    """Stocks priced on `day` against a normal recent session. The provider sometimes publishes volume and no price."""
+    """The thinnest recent session against a normal one. The provider sometimes publishes volume and no price."""
     if not len(long):
         return 0.0
-    counts = long.groupby("date").ticker.nunique()
-    return float(counts.get(day, 0) / max(counts.drop(day, errors="ignore").tail(5).median(), 1))
+    recent = sessions_between(day - pd.Timedelta(days=60), day)[-NEEDED:]
+    counts = long.groupby("date").ticker.nunique().reindex(recent, fill_value=0)
+    return float(counts.min() / max(counts.median(), 1))
 
 
 def fetch_session(names, day, opens, clock, fetch, sleep, attempts, wait, new=True):

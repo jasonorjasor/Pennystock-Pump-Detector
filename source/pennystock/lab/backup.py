@@ -59,12 +59,19 @@ def capture(out, symbols=None, clock=lambda: pd.Timestamp.now(tz="UTC"), fetch=m
     day = completed_session(now=clock())
     opens = forward.next_open(day)
     names = symbols if symbols is not None else _listed()
-    long, failed, coverage = forward.fetch_session(names, day, opens, clock, fetch, sleep, attempts, wait)
+
+    def cheap(*request):
+        """Only stocks the live test could use, so completeness is measured on them."""
+        bars, missing = fetch(*request)
+        if len(bars):
+            last = bars.sort_values("date").groupby("ticker").Close.last()
+            bars = bars[bars.ticker.isin(last.index[last <= forward.DOWNLOAD_BELOW])]
+        return bars, missing
+
+    long, failed, coverage = forward.fetch_session(names, day, opens, clock, cheap, sleep, attempts, wait)
     result = {"session": str(day.date()), "coverage": round(coverage, 3), "chunks_failed": len(failed)}
     if coverage < forward.MIN_COVERAGE:
         return result | {"state": "prices_unavailable"}
-    last = long.sort_values("date").groupby("ticker").Close.last()
-    long = long[long.ticker.isin(last.index[last <= forward.DOWNLOAD_BELOW])]
     buffer = io.BytesIO()
     long.to_parquet(buffer, index=False)
     stamp = clock()

@@ -95,6 +95,13 @@ class BackupTests(unittest.TestCase):
         blank = self.long[~(self.long.date.eq(SESSIONS[DAY]) & self.long.ticker.gt("T05"))]
         result = self.capture(DAY, fetch=lambda names, start, end: (blank[blank.date.lt(end)], []))
         self.assertEqual(result["state"], "prices_unavailable")
+        # Every dear stock is priced, but few of the cheap ones the live test needs.
+        dear = self.long[self.long.ticker.lt("T20")].copy()
+        dear[events.PRICES] *= 1000
+        dear["ticker"] = "D" + dear.ticker
+        many = pd.concat([dear, dear.assign(ticker="E" + dear.ticker), blank], ignore_index=True)
+        result = self.capture(DAY, fetch=lambda names, start, end: (many[many.date.lt(end)], []))
+        self.assertEqual(result["state"], "prices_unavailable")
         times = iter([close_of(DAY)] + [pd.Timestamp(f"{name(DAY + 1)}T14:30:00Z")] * 5)
         self.assertEqual(self.capture(DAY, clock=lambda: next(times))["state"], "too_late")
         self.assertFalse((self.temp / "out").exists())
