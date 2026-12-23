@@ -31,13 +31,25 @@ jobs:
           echo "saved=$saved" >> "$GITHUB_OUTPUT"
           echo "Session $day, copies already saved: $saved"
       - name: Save the prices
+        id: save
         if: steps.session.outputs.saved == '0'
+        env:
+          DAY: ${{ steps.session.outputs.day }}
+          LAST_TRY: ${{ github.event.schedule == '37 11 * * 2-6' }}
         run: |
           mkdir out
           docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/out:/app/runs/backup" observatory lab capture
-          cat out/manifest.json
+          if [ -f out/manifest.json ]; then
+            cat out/manifest.json
+            echo "done=true" >> "$GITHUB_OUTPUT"
+          elif [ "$LAST_TRY" = true ]; then
+            echo "::error::Session $DAY was never saved: prices stayed incomplete until the last try"
+            exit 1
+          else
+            echo "::warning::Session $DAY is not saved yet: prices are incomplete. A later run will try again."
+          fi
       - uses: actions/upload-artifact@v4
-        if: steps.session.outputs.saved == '0'
+        if: steps.save.outputs.done == 'true'
         with:
           name: session-${{ steps.session.outputs.day }}
           path: out/
