@@ -52,7 +52,25 @@ def daily(workspace=DEFAULT_WORKSPACE, session=None, prices_dir=None, watchlist=
             f"Recovered late today: {caught_up['recovered']}\n\n"
             f"Next evaluation gate: {study['next_gate']}\n\n"
             "Scores describe unusual evidence; they are not fraud probabilities or investment advice.\n")
+    # Last, because it downloads thousands of stocks. Everything above is already saved.
+    if session is None and prices_dir is None and Path(workspace) == DEFAULT_WORKSPACE:
+        result["forward"] = _log_model_picks(workspace)
     return result
+
+
+def _log_model_picks(workspace):
+    """Run the forward test if one is registered. A failure here never fails the daily job."""
+    from .lab import forward
+    if not (forward.FORWARD_DIR / "registration.json").exists():
+        return None
+    try:
+        status = forward.log_picks(workspace=workspace)
+    except Exception as exc:
+        status = {"state": "failed", "error": f"{type(exc).__name__}: {exc}"}
+    path = Path(workspace) / "briefing.md"
+    from .storage import atomic_text
+    atomic_text(path, path.read_text(encoding="utf-8") + f"\nModel picks: {status['state']} {status.get('picks', '')}\n")
+    return status
 
 
 def main(argv=None):
@@ -158,6 +176,10 @@ def main(argv=None):
     sn = sub.add_parser("social-nominate", help="Nominate one eligible elevated social evaluation for review")
     sn.add_argument("evaluation_id")
     sn.add_argument("--workspace", type=Path, default=DEFAULT_WORKSPACE)
+    from .tracker.commands import add_parser, run as social
+    from .lab.commands import add_parser as add_lab, run as lab
+    add_parser(sub)
+    add_lab(sub)
     args = vars(parser.parse_args(argv))
     command = args.pop("command")
     try:
@@ -190,7 +212,7 @@ def main(argv=None):
                   "social-features": social_features, "social-demo": social_demo,
                   "research-readiness": research_readiness, "daily": daily,
                   "social-nominate": nominate_from_social,
-                  "discover": discover, "study": study_report}[command](**args)
+                  "discover": discover, "study": study_report, "social": social, "lab": lab}[command](**args)
     except ModuleNotFoundError as exc:
         parser.exit(2, "Error: Missing project dependency " + str(exc) +
                     ". Run .\\.venv\\Scripts\\python.exe -m pip install -r requirements.txt -c requirements-tested.txt, then use .\\.venv\\Scripts\\python.exe.\n")

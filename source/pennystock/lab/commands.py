@@ -1,0 +1,66 @@
+"""`observatory.py lab ...`: market history, the results built from it, and the forward test."""
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+
+import pandas as pd
+
+from ..calendar import completed_session
+from ..storage import DEFAULT_WORKSPACE, save_json
+from . import MARKET_DIR, backtest, events, forward, market, model, replicate
+
+
+def add_parser(sub):
+    lab = sub.add_parser("lab", help="Test the alert rule and a model on the whole market")
+    actions = lab.add_subparsers(dest="lab_action", required=True)
+    get = actions.add_parser("download", help="Daily prices for every listed common stock (about ten minutes)")
+    get.add_argument("--through", help="Latest session to include")
+    build = actions.add_parser("build", help="Replication, backtest and model results (about two minutes)")
+    freeze = actions.add_parser("freeze", help="Train once and register the forward test; cannot be repeated")
+    log = actions.add_parser("log", help="Log the frozen model's picks for the session that just closed")
+    report = actions.add_parser("forward", help="Check the forward log and show its progress")
+    for parser in (get, build):
+        parser.add_argument("--folder", type=Path, default=MARKET_DIR)
+    for parser in (freeze, log, report):
+        parser.add_argument("--folder", type=Path, default=forward.FORWARD_DIR)
+    for parser in (get, build, freeze, log, report):
+        parser.add_argument("--workspace", type=Path, default=DEFAULT_WORKSPACE)
+
+
+def _model(folder):
+    predictions = model.walk_forward(pd.read_parquet(Path(folder) / "panel.parquet"))
+    predictions.to_parquet(Path(folder) / "predictions.parquet", index=False)
+    return model.evaluate(predictions)
+
+
+def build(folder=MARKET_DIR):
+    folder = Path(folder)
+    panel, matrices = events.panel(market.load(folder))
+    repairs = panel.attrs.pop("repairs")
+    panel.to_parquet(folder / "panel.parquet", index=False)
+    # The model runs beside the backtest; neither needs the other's result.
+    with ProcessPoolExecutor(max_workers=1) as pool:
+        fitted = pool.submit(_model, folder)
+        results = {"repairs": repairs, "replication": replicate.replicate(panel), "backtest": backtest.backtest(panel, matrices)}
+        results["model"] = fitted.result()
+    predictions = pd.read_parquet(folder / "predictions.parquet")
+    chosen = model.picks(predictions, "boosted")[["session", "ticker"]].assign(alert=True)
+    flagged = panel.drop(columns="alert").merge(chosen, on=["session", "ticker"], how="inner")
+    results["model_backtest"] = backtest.backtest(flagged, matrices)
+    save_json(folder / "results.json", results)
+    return results
+
+
+def run(workspace, lab_action, folder, through=None):
+    if lab_action == "download":
+        day = completed_session(through)
+        return market.download(day + pd.Timedelta(days=1), symbols=market.listed_symbols(workspace), folder=folder)
+    if lab_action == "freeze":
+        return {"state": "complete"} | forward.freeze(folder)
+    if lab_action == "log":
+        return forward.log_picks(folder, workspace)
+    if lab_action == "forward":
+        return forward.report(folder)
+    results = build(folder)
+    rankings = {r["ranking"]: round(r["reversal"], 3) for r in results["model"]["rankings"]}
+    return {"state": "complete", "results": str(Path(folder) / "results.json"), "alerts": results["replication"]["alerts"],
+            "matched_excess": round(results["replication"]["matched_excess"], 3), "reversal_by_ranking": rankings}
