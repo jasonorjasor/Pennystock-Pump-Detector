@@ -60,16 +60,21 @@ def daily(workspace=DEFAULT_WORKSPACE, session=None, prices_dir=None, watchlist=
 
 def _log_model_picks(workspace):
     """Run the forward test if one is registered. A failure here never fails the daily job."""
-    from .lab import forward
+    from .lab import backup, forward
     if not (forward.FORWARD_DIR / "registration.json").exists():
         return None
     try:
-        status = forward.log_picks(workspace=workspace)
+        status = forward.log_picks(workspace=workspace, saved=backup.saved_session)
     except Exception as exc:
         status = {"state": "failed", "error": f"{type(exc).__name__}: {exc}"}
+    try:
+        status["backup_through"] = backup.last_saved()
+    except Exception as exc:
+        status["backup_through"] = f"unknown ({type(exc).__name__})"
     path = Path(workspace) / "briefing.md"
     from .storage import atomic_text
-    atomic_text(path, path.read_text(encoding="utf-8") + f"\nModel picks: {status['state']} {status.get('picks', '')}\n")
+    atomic_text(path, path.read_text(encoding="utf-8") + f"\nModel picks: {status['state']} {status.get('picks', '')}\n"
+                f"\nRecovered from the backup: {', '.join(status.get('recovered', [])) or 'none'}. Backup holds prices through: {status['backup_through']}\n")
     return status
 
 

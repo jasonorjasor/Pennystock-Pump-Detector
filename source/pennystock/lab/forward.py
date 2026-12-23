@@ -3,7 +3,8 @@
 `freeze` trains once and writes the rules of the test. `log_picks` runs after each close and
 refuses to write once the next session has opened. `settle` fills in outcomes ten sessions
 later. `report` compares rankings and gives one verdict, on the first 60 finished sessions,
-which is saved once and never recomputed.
+which is saved once and never recomputed. A session this computer missed can still be logged
+from prices that `backup` stored elsewhere before the next open.
 """
 import hashlib
 import json
@@ -131,7 +132,7 @@ def verify(folder=FORWARD_DIR):
         data = (Path(folder) / "sessions" / f"{entry['session']}.csv").read_bytes()
         if entry["previous"] != previous or entry["seal"] != _seal(entry) or entry["file_sha256"] != _digest(data):
             raise ValueError(f"The forward log was changed at session {entry['session']}")
-        if entry["logged_at"] >= entry["next_open"]:
+        if entry.get("received_at", entry["logged_at"]) >= entry["next_open"]:
             raise ValueError(f"Session {entry['session']} was logged after the next open")
         previous = entry["seal"]
     return previous
@@ -187,29 +188,88 @@ def settle(folder, long):
     return len(found)
 
 
+def _coverage(long, day):
+    """Stocks priced on `day` against a normal recent session. The provider sometimes publishes volume and no price."""
+    if not len(long):
+        return 0.0
+    counts = long.groupby("date").ticker.nunique()
+    return float(counts.get(day, 0) / max(counts.drop(day, errors="ignore").tail(5).median(), 1))
+
+
+def fetch_session(names, day, opens, clock, fetch, sleep, attempts, wait, new=True):
+    """Bars up to `day`, retried while its prices are incomplete and the next session has not opened."""
+    for attempt in range(attempts):
+        long, failed = fetch(names, str((day - HISTORY).date()), str((day + pd.Timedelta(days=1)).date()))
+        coverage = _coverage(long, day)
+        if coverage >= MIN_COVERAGE or not new or attempt == attempts - 1 or clock() + pd.Timedelta(seconds=wait) >= opens:
+            break
+        sleep(wait)
+    return long, failed, coverage
+
+
+def _record(folder, artifact, day, long, clock, extra):
+    """Rank one session and add it to the end of the sealed log. None if its prices did not arrive in time."""
+    rows, _ = events.panel(long)
+    rows = _rank_columns(rows[rows.session.eq(day)], artifact)
+    for name in model.RANKINGS:
+        rows[f"pick_{name}"] = rows.index.isin(model.picks(rows, name).index)
+    rows["session"] = str(day.date())
+    path = folder / "sessions" / f"{day.date()}.csv"
+    previous, opens, stamp = verify(folder), next_open(day), clock()
+    if pd.Timestamp(extra.get("received_at", stamp)) >= opens:
+        return None
+    save_csv(path, rows)
+    entry = {"session": str(day.date()), "logged_at": stamp.isoformat(), "next_open": opens.isoformat(), "stocks": len(rows),
+             "picks": int(rows.alert.sum()), **extra, "file_sha256": _digest(path.read_bytes()), "previous": previous}
+    entry["seal"] = _seal(entry)
+    log = folder / "log.jsonl"
+    atomic_text(log, (log.read_text(encoding="utf-8") if log.exists() else "") + json.dumps(entry) + "\n")
+    return entry
+
+
+def recover(folder, artifact, day, saved, clock):
+    """Log earlier sessions this computer missed, oldest first, from copies stored before the next open.
+
+    Only sessions after the last logged one count, so nothing is ever added behind known results.
+    """
+    log = entries(folder)
+    start = pd.Timestamp(log[-1]["session"]) + pd.Timedelta(days=1) if log else pd.Timestamp(registration(folder)["frozen_at"][:10])
+    done = []
+    for missed in sessions_between(start, day - pd.Timedelta(days=1)) if start < day else []:
+        found = saved(str(missed.date()))
+        coverage = _coverage(found["bars"], missed) if found else 0
+        if coverage >= MIN_COVERAGE and _record(folder, artifact, missed, found["bars"], clock, {
+                "coverage": round(coverage, 3), "source": "backup", "received_at": found["received_at"].isoformat(),
+                "prices_sha256": found["sha256"], "run": found["run"]}):
+            done.append(str(missed.date()))
+    return done
+
+
 def log_picks(folder=FORWARD_DIR, workspace=DEFAULT_WORKSPACE, symbols=None, clock=lambda: pd.Timestamp.now(tz="UTC"),
-              fetch=market.fetch_bars, sleep=time.sleep, attempts=3, wait=900):
-    """Score the session that just closed and log every ranking, if the next one has not opened."""
+              fetch=market.fetch_bars, sleep=time.sleep, attempts=3, wait=900, saved=None):
+    """Score the session that just closed and log every ranking, if the next one has not opened.
+
+    `saved` finds a stored copy of an earlier session; without it, missed sessions stay missed.
+    """
     folder = Path(folder)
     artifact = load(folder)
-    previous = verify(folder)
+    verify(folder)
     day = completed_session(now=clock())
     opens, status = next_open(day), {"session": str(day.date())}
+    if saved:
+        # A backup that cannot be reached must not cost today's session.
+        try:
+            with writer_lock(folder):
+                status["recovered"] = recover(folder, artifact, day, saved, clock)
+        except Exception as exc:  # noqa: BLE001 - reported in the status
+            status["backup_error"] = f"{type(exc).__name__}: {exc}"
     new = not any(e["session"] == str(day.date()) for e in entries(folder))
     pending = _pending(folder)
     # Once a session is logged, a rerun only needs the stocks still waiting for an outcome.
     names = set(pending.ticker) if len(pending) else set()
     if new:
         names |= set(symbols if symbols is not None else universe(workspace))
-    names = sorted(names)
-    for attempt in range(attempts):
-        long, failed = fetch(names, str((day - HISTORY).date()), str((day + pd.Timedelta(days=1)).date()))
-        counts = long.groupby("date").ticker.nunique() if len(long) else pd.Series(dtype=float)
-        # The provider sometimes publishes a session with volume and no price.
-        coverage = counts.get(day, 0) / max(counts.drop(day, errors="ignore").tail(5).median(), 1) if len(counts) else 0
-        if coverage >= MIN_COVERAGE or not new or attempt == attempts - 1 or clock() + pd.Timedelta(seconds=wait) >= opens:
-            break
-        sleep(wait)
+    long, failed, coverage = fetch_session(sorted(names), day, opens, clock, fetch, sleep, attempts, wait, new)
     with writer_lock(folder):
         settled = settle(folder, long) if len(long) else 0
         status |= {"settled": settled, "coverage": round(float(coverage), 3), "chunks_failed": len(failed)}
@@ -218,23 +278,9 @@ def log_picks(folder=FORWARD_DIR, workspace=DEFAULT_WORKSPACE, symbols=None, clo
         elif coverage < MIN_COVERAGE:
             state = "prices_unavailable"
         else:
-            rows, _ = events.panel(long)
-            rows = _rank_columns(rows[rows.session.eq(day)], artifact)
-            for name in model.RANKINGS:
-                rows[f"pick_{name}"] = rows.index.isin(model.picks(rows, name).index)
-            rows["session"] = str(day.date())
-            path = folder / "sessions" / f"{day.date()}.csv"
-            stamp = clock()
-            if stamp >= opens:
-                state = "too_late"
-            else:
-                save_csv(path, rows)
-                entry = {"session": str(day.date()), "logged_at": stamp.isoformat(), "next_open": opens.isoformat(), "stocks": len(rows),
-                         "picks": int(rows.alert.sum()), "coverage": status["coverage"], "file_sha256": _digest(path.read_bytes()), "previous": previous}
-                entry["seal"] = _seal(entry)
-                log = folder / "log.jsonl"
-                atomic_text(log, (log.read_text(encoding="utf-8") if log.exists() else "") + json.dumps(entry) + "\n")
-                state = "logged"
+            entry = _record(folder, artifact, day, long, clock, {"coverage": status["coverage"]})
+            state = "logged" if entry else "too_late"
+            if entry:
                 status |= {"stocks": entry["stocks"], "picks": entry["picks"]}
         status["state"] = state
         path = folder / "status.json"
@@ -287,7 +333,8 @@ def report(folder=FORWARD_DIR):
     if not log:
         return result
     first = pd.Timestamp(log[0]["session"])
-    result |= {"first": log[0]["session"], "last": log[-1]["session"], "missed": len(sessions_between(first, log[-1]["session"])) - len(log)}
+    result |= {"first": log[0]["session"], "last": log[-1]["session"], "missed": len(sessions_between(first, log[-1]["session"])) - len(log),
+               "recovered": sum(e.get("source") == "backup" for e in log)}
     status = Path(folder) / "status.json"
     through = json.loads(status.read_text(encoding="utf-8"))["settled_through"] if status.exists() else None
     due = [e["session"] for e in log if through and finished_on(e["session"]) <= through][:TARGET]

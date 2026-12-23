@@ -1,0 +1,45 @@
+name: Price backup
+# Saves each session's prices for the live test, in case the main computer is off that day.
+on:
+  schedule:
+    - cron: '41 21 * * 1-5'  # soon after the close
+    - cron: '23 23 * * 1-5'  # again, if that run was late or prices were missing
+    - cron: '37 11 * * 2-6'  # last chance before the next open
+  workflow_dispatch:
+  push:
+    branches: [docker-cloud-backup]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: price-backup
+jobs:
+  save:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -q -t observatory .
+      - name: Check whether this session is already saved
+        id: session
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          day=$(docker run --rm --entrypoint python observatory -c "import sys; sys.path.insert(0, 'source'); from pennystock.calendar import completed_session; print(completed_session().date())")
+          saved=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=session-$day" --jq "[.artifacts[] | select(.workflow_run.head_branch == \"$GITHUB_REF_NAME\")] | length")
+          echo "day=$day" >> "$GITHUB_OUTPUT"
+          echo "saved=$saved" >> "$GITHUB_OUTPUT"
+          echo "Session $day, copies already saved: $saved"
+      - name: Save the prices
+        if: steps.session.outputs.saved == '0'
+        run: |
+          mkdir out
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/out:/app/runs/backup" observatory lab capture
+          cat out/manifest.json
+      - uses: actions/upload-artifact@v4
+        if: steps.session.outputs.saved == '0'
+        with:
+          name: session-${{ steps.session.outputs.day }}
+          path: out/
+          retention-days: 90
+          if-no-files-found: error

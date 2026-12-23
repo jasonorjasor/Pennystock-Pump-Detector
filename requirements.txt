@@ -8,3 +8,4 @@ altair>=5,<7
 pandas-market-calendars>=5,<6
 scikit-learn>=1.10,<2
 pyarrow>=18
+pynacl>=1.5,<2

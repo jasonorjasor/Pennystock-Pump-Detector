@@ -7,7 +7,7 @@ import pandas as pd
 
 from ..calendar import completed_session
 from ..storage import DEFAULT_WORKSPACE, save_json
-from . import MARKET_DIR, backtest, events, forward, market, model, replicate
+from . import MARKET_DIR, backtest, backup, events, forward, market, model, replicate
 
 
 def add_parser(sub):
@@ -19,11 +19,13 @@ def add_parser(sub):
     freeze = actions.add_parser("freeze", help="Train once and register the forward test; cannot be repeated")
     log = actions.add_parser("log", help="Log the frozen model's picks for the session that just closed")
     report = actions.add_parser("forward", help="Check the forward log and show its progress")
+    save = actions.add_parser("capture", help="Save the latest session's prices, sealed; run by the backup")
+    save.add_argument("--folder", type=Path, default=backup.FOLDER)
     for parser in (get, build):
         parser.add_argument("--folder", type=Path, default=MARKET_DIR)
     for parser in (freeze, log, report):
         parser.add_argument("--folder", type=Path, default=forward.FORWARD_DIR)
-    for parser in (get, build, freeze, log, report):
+    for parser in (get, build, freeze, log, report, save):
         parser.add_argument("--workspace", type=Path, default=DEFAULT_WORKSPACE)
 
 
@@ -59,7 +61,9 @@ def run(workspace, lab_action, folder, through=None):
     if lab_action == "freeze":
         return {"state": "complete"} | forward.freeze(folder)
     if lab_action == "log":
-        return forward.log_picks(folder, workspace)
+        return forward.log_picks(folder, workspace, saved=backup.saved_session)
+    if lab_action == "capture":
+        return backup.capture(folder)
     if lab_action == "forward":
         return forward.report(folder)
     results = build(folder)

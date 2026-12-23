@@ -1,0 +1,11 @@
+# Only what the application needs. Local data, keys and history never enter an image.
+*
+!observatory.py
+!requirements.txt
+!requirements.lock
+!source
+!dashboard
+!tests
+source/MAIN/watchlist.txt
+**/__pycache__
+**/*.key
