@@ -1,5 +1,6 @@
 """`observatory.py lab ...`: market history, the results built from it, and the forward test."""
 from concurrent.futures import ProcessPoolExecutor
+from multiprocessing import get_context
 from pathlib import Path
 
 import pandas as pd
@@ -38,7 +39,8 @@ def build(folder=MARKET_DIR):
     repairs = panel.attrs.pop("repairs")
     panel.to_parquet(folder / "panel.parquet", index=False)
     # The model runs beside the backtest; neither needs the other's result.
-    with ProcessPoolExecutor(max_workers=1) as pool:
+    # A fresh process: a copied one (Linux before Python 3.14) can freeze once model threads have run.
+    with ProcessPoolExecutor(max_workers=1, mp_context=get_context("spawn")) as pool:
         fitted = pool.submit(_model, folder)
         results = {"repairs": repairs, "replication": replicate.replicate(panel), "backtest": backtest.backtest(panel, matrices)}
         results["model"] = fitted.result()
