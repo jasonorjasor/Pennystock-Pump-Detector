@@ -190,13 +190,18 @@ def main(argv=None):
     add_parser(sub)
     add_lab(sub)
     add_cloud(sub)
+    look = sub.add_parser("check", help="Look one stock up before buying it")
+    look.add_argument("ticker")
     args = vars(parser.parse_args(argv))
     command = args.pop("command")
     try:
         from .history import backtest, analyze_existing
         from .social import universe_init, universe_update, social_import, social_features, social_demo
         from .research import research_readiness
-        if command == "candidates":
+        if command == "check":
+            from .check import look_up, text
+            result = text(look_up(**args))
+        elif command == "candidates":
             from .discovery import change_candidate, list_candidates, revalidate
             action = args.pop("candidate_command")
             if action == "list":

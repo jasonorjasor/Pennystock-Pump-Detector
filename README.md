@@ -2,6 +2,23 @@
 
 A local research application for finding unusual activity in low-priced U.S. equities, reviewing candidates, and measuring fixed-session outcomes. Market and social evidence remain separate and inspectable. Scores describe unusual observations; they are not fraud probabilities or trading recommendations.
 
+It exists to warn people about penny-stock traps before they buy. It is not a tool for making money.
+
+## Check a stock before you buy it
+
+```powershell
+.\.venv\Scripts\python.exe -m streamlit run dashboard/check.py    # a page with one box: type a ticker
+.\.venv\Scripts\python.exe observatory.py check ABCD               # the same answer as text
+```
+
+It shows what stands out about the stock, and how often stocks that looked the same fell sharply within ten trading days.
+
+- The rating comes from the frozen live-test model, which is only read. Every percentage is a count from 272,034 past days the model had not been trained on.
+- Each warning sign is shown with its own record. Of stocks that had just doubled in six days, 71% soon fell sharply, against 21% overall.
+- It gives no rating to stocks it was not tested on: over $5, thinly traded, or not on a U.S. exchange.
+- It never calls a stock safe. The best answer it gives is "no warning signs found".
+- The model file is not in this repository. Without it, the rating uses the strongest single sign.
+
 ## What it found
 
 Results as of December 22, 2026. "Fell sharply" is one fixed ten-session rule used everywhere below.

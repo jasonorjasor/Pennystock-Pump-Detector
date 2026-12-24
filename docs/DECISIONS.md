@@ -231,6 +231,16 @@ The hand-written score loses to plain volatility. The best model beats volatilit
 
 **Weak spot.** A session that no saved file contains stays missing. It is never estimated.
 
+### 27. A stock check that never says "safe"
+
+**Choice.** Anyone can type in a ticker and see its warning signs, each with how often it was followed by a sharp fall. The best result is "no warning signs found".
+
+**Why.** The project is meant to warn people, and a warning only helps before they buy. A count like "68% of similar stocks fell sharply, against 21% overall" is easier to judge than a score. Calling a stock safe would be a promise the data cannot keep: even in the lowest group, 7% fell sharply.
+
+**How the signs were chosen.** Each one had to raise the rate of sharp falls in all five half-years tested. Light trading and a recent alert are often mentioned, but made little difference, so they are not shown. Being listed as not meeting exchange rules did matter: 50% fell sharply, against 29% of other stocks in the same months. That rests on 23 sessions, and the frozen model does not use it.
+
+**Weak spot.** Prices arrive after the close, so a stock jumping today is not caught until tomorrow. Most stocks sold over the counter are not covered, and that is where many schemes happen.
+
 ## Hard questions
 
 **Does it still look for pumps?**

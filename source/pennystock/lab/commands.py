@@ -21,11 +21,12 @@ def add_parser(sub):
     report = actions.add_parser("forward", help="Check the forward log and show its progress")
     save = actions.add_parser("capture", help="Save the latest session's prices, sealed; run by the backup")
     save.add_argument("--folder", type=Path, default=backup.FOLDER)
-    for parser in (get, build):
+    count = actions.add_parser("reference", help="Recount the past rates shown by the stock check, after `lab build`")
+    for parser in (get, build, count):
         parser.add_argument("--folder", type=Path, default=MARKET_DIR)
     for parser in (freeze, log, report):
         parser.add_argument("--folder", type=Path, default=forward.FORWARD_DIR)
-    for parser in (get, build, freeze, log, report, save):
+    for parser in (get, build, count, freeze, log, report, save):
         parser.add_argument("--workspace", type=Path, default=DEFAULT_WORKSPACE)
 
 
@@ -64,6 +65,9 @@ def run(workspace, lab_action, folder, through=None):
         return forward.log_picks(folder, workspace, saved=backup.saved_session)
     if lab_action == "capture":
         return backup.capture(folder)
+    if lab_action == "reference":
+        from ..check import build_reference
+        return build_reference(folder, workspace)
     if lab_action == "forward":
         return forward.report(folder)
     results = build(folder)

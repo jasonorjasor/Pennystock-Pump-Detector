@@ -1,0 +1,156 @@
+{
+  "first": "2025-07-01",
+  "last": "2026-12-08",
+  "all": {
+    "days": 272034,
+    "stocks": 1954,
+    "fell": 0.2056,
+    "higher": 0.4081
+  },
+  "signs": {
+    "run_up": [
+      {
+        "days": 4864,
+        "stocks": 1059,
+        "fell": 0.4056,
+        "higher": 0.3534
+      },
+      {
+        "days": 2156,
+        "stocks": 643,
+        "fell": 0.5209,
+        "higher": 0.3395
+      },
+      {
+        "days": 697,
+        "stocks": 222,
+        "fell": 0.7116,
+        "higher": 0.2539
+      }
+    ],
+    "jump": [
+      {
+        "days": 2613,
+        "stocks": 938,
+        "fell": 0.5641,
+        "higher": 0.3062
+      }
+    ],
+    "volume": [
+      {
+        "days": 2348,
+        "stocks": 1025,
+        "fell": 0.3786,
+        "higher": 0.3752
+      },
+      {
+        "days": 2043,
+        "stocks": 876,
+        "fell": 0.4939,
+        "higher": 0.3358
+      }
+    ],
+    "swings": [
+      {
+        "days": 41444,
+        "stocks": 1367,
+        "fell": 0.3579,
+        "higher": 0.3485
+      },
+      {
+        "days": 17793,
+        "stocks": 760,
+        "fell": 0.4915,
+        "higher": 0.2827
+      }
+    ],
+    "crash": [
+      {
+        "days": 26115,
+        "stocks": 1494,
+        "fell": 0.3199,
+        "higher": 0.3807
+      },
+      {
+        "days": 15324,
+        "stocks": 884,
+        "fell": 0.4945,
+        "higher": 0.3006
+      }
+    ],
+    "split": [
+      {
+        "days": 13670,
+        "stocks": 390,
+        "fell": 0.4715,
+        "higher": 0.2787
+      }
+    ],
+    "price": [
+      {
+        "days": 17418,
+        "stocks": 468,
+        "fell": 0.424,
+        "higher": 0.2965
+      }
+    ]
+  },
+  "estimates": [
+    {
+      "days": 79221,
+      "stocks": 1283,
+      "fell": 0.0692,
+      "higher": 0.4484
+    },
+    {
+      "days": 101680,
+      "stocks": 1694,
+      "fell": 0.1621,
+      "higher": 0.432
+    },
+    {
+      "days": 47378,
+      "stocks": 1646,
+      "fell": 0.2825,
+      "higher": 0.3781
+    },
+    {
+      "days": 24041,
+      "stocks": 1345,
+      "fell": 0.3843,
+      "higher": 0.3418
+    },
+    {
+      "days": 9791,
+      "stocks": 1046,
+      "fell": 0.4978,
+      "higher": 0.3045
+    },
+    {
+      "days": 5168,
+      "stocks": 795,
+      "fell": 0.5849,
+      "higher": 0.2879
+    },
+    {
+      "days": 3041,
+      "stocks": 554,
+      "fell": 0.68,
+      "higher": 0.2381
+    },
+    {
+      "days": 1714,
+      "stocks": 324,
+      "fell": 0.8098,
+      "higher": 0.1511
+    }
+  ],
+  "listing": {
+    "days": 1512,
+    "stocks": 183,
+    "fell": 0.4967,
+    "higher": 0.2513,
+    "others_fell": 0.2922,
+    "first": "2026-09-10"
+  }
+}
