@@ -206,6 +206,7 @@ button:disabled {
 
 .riskiest {
   margin-top: 1.75rem;
+  container-type: inline-size;
 }
 
 .tape {
@@ -218,12 +219,24 @@ button:disabled {
 .tape button {
   width: 100%;
   min-height: 2.9rem;
-  padding: 0 1.05rem;
+  padding: 0 0.25rem;
   border: 0;
   background: none;
   color: var(--ink);
   font-stretch: 105%;
   letter-spacing: 0.01em;
+}
+
+/* One strip where six tickers fit, three by two where they do not. */
+@container (min-width: 33rem) {
+  .tape {
+    display: flex;
+    width: fit-content;
+  }
+
+  .tape button {
+    padding: 0 1.05rem;
+  }
 }
 
 .tape button:hover {
@@ -626,11 +639,6 @@ details p {
 }
 
 @media (min-width: 40rem) {
-  .tape {
-    display: flex;
-    width: fit-content;
-  }
-
   .ask dl {
     grid-template-columns: 1fr 1fr;
   }
