@@ -1,27 +1,27 @@
 /*
- * Two things people know about penny stocks: their prices were once printed on pink paper (the "pink sheets"),
- * and a penny is worth very little. So the page is pink paper, and the numbers are pennies in a blue folder.
+ * A road sign. Yellow and black mean "slow down" to everyone who has ever been in a car, and Overpass is drawn
+ * from the letters on U.S. highway signs. The page stays yellow whatever a stock's rating is, because no rating
+ * here is a green light. The one green thing is the button that takes your money. Red is only ever the pen.
  */
 :root {
   color-scheme: light dark;
-  --page: light-dark(#f4cfd3, #1b0f13);
-  --raised: light-dark(#fff7f5, #2b1a20);
-  --ink: light-dark(#1d0d12, #f7dfe1);
-  --quiet: light-dark(#643642, #cfa4ac);
-  --hairline: light-dark(#dba9b0, #4a2d36);
-  --danger: light-dark(#a80f22, #ff8189);
-  --caution: light-dark(#853e00, #f4b45c);
-  --neutral: var(--ink);
-  --folder: light-dark(#1f3b73, #1d3565);
-  --crease: light-dark(#152a55, #12244a);
-  --printed: #f4dfe0;
-  --band: light-dark(#4d0d1b, #350d18);
+  --sign: light-dark(#ffc700, #15130a);
+  --ink: light-dark(#111, #ffc700);
+  --pen: light-dark(#a80b22, #ff9384);
+  --field: light-dark(#fff, #2a2611);
+  --night: light-dark(#111, #262006);
+  --lamp: #ffc700;
+  --go: light-dark(#00a344, #04331a);
+  --go-ink: light-dark(#03140a, #8fe9b0);
+  --after: #fff;
+  --slip: light-dark(#fff, #0b2114);
+  --edge: clamp(1.25rem, 3.4vw, 3.5rem);
   font:
-    400 1.0625rem / 1.55 "Archivo Variable",
+    500 1.125rem / 1.45 "Overpass Variable",
     system-ui,
     sans-serif;
   color: var(--ink);
-  background: var(--page);
+  background: var(--sign);
 }
 
 * {
@@ -32,653 +32,693 @@ body,
 h1,
 h2,
 h3,
-h4,
 p,
-dl,
-dd,
 ul,
-figure {
+ol {
   margin: 0;
 }
 
-ul {
+ul,
+ol {
   padding: 0;
   list-style: none;
 }
 
-.wrap,
-.demo {
-  max-width: 76rem;
-  margin-inline: auto;
-  padding-inline: clamp(1.25rem, 4vw, 3rem);
+main {
+  overflow-x: clip;
 }
 
 h1,
 h2,
-.verdict {
-  font-weight: 850;
-  font-stretch: 122%;
-  letter-spacing: -0.03em;
-  text-wrap: balance;
+h3,
+strong,
+b {
+  font-weight: 900;
 }
 
+h1,
 h2 {
-  font-size: clamp(1.7rem, 3.4vw, 2.5rem);
-  line-height: 1.1;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+  overflow-wrap: break-word;
 }
 
-h2:focus {
+h1:focus {
   outline: none;
 }
 
-h3 {
-  margin-bottom: 1rem;
-  font-size: 1.35rem;
-  font-weight: 750;
-  font-stretch: 110%;
-  letter-spacing: -0.01em;
-}
-
-h4 {
-  font-size: 1.0625rem;
-  font-weight: 650;
+p {
+  max-width: 34em;
 }
 
 a {
   color: inherit;
-  text-underline-offset: 0.18em;
+  text-decoration-thickness: 0.12em;
+  text-underline-offset: 0.16em;
 }
 
-:focus-visible {
-  outline: 3px solid currentColor;
-  outline-offset: 3px;
-}
-
-.demo {
-  padding-top: 1.25rem;
-  color: var(--caution);
-  font-weight: 650;
-}
-
-/* The top: the whole story at first, then only a search bar once a stock is open. */
-
-.top {
-  padding-block: 1.5rem;
-}
-
-.top header {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 1rem 3rem;
-}
-
-.top h1 {
-  font-size: 1.15rem;
-  line-height: 1.2;
-  letter-spacing: -0.015em;
-}
-
-.top h1 a {
-  text-decoration: none;
-}
-
-.top h1 a:hover {
-  text-decoration: underline;
-}
-
-.top.home {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 3rem clamp(2.5rem, 6vw, 5.5rem);
-  align-items: center;
-  padding-block: clamp(2.25rem, 6vw, 5rem);
-}
-
-.home header {
-  display: block;
-}
-
-.home h1 {
-  font-size: clamp(2.3rem, 5.1vw, 3.75rem);
-  line-height: 0.98;
-  letter-spacing: -0.04em;
-}
-
-.lede {
-  max-width: 32rem;
-  margin: 1.25rem 0 2rem;
-  font-size: 1.2rem;
-  line-height: 1.45;
-}
-
-label,
-.riskiest p {
-  display: block;
-  margin-bottom: 0.45rem;
-  font-weight: 600;
-}
-
-.search {
-  display: flex;
-}
-
-input,
-button {
-  min-height: 3.5rem;
-  border: 2px solid var(--ink);
-  border-radius: 0;
-  font: inherit;
-}
-
+button,
 input {
-  flex: 1;
-  min-width: 0;
-  padding: 0 1rem;
-  background: var(--raised);
-  color: var(--ink);
-  font-size: 1.3rem;
-  font-weight: 650;
+  font: inherit;
+  letter-spacing: inherit;
+  border-radius: 0;
 }
 
 button {
-  padding: 0 1.5rem;
-  background: var(--ink);
-  color: var(--page);
-  font-weight: 700;
   cursor: pointer;
 }
 
-.search button:hover:enabled {
-  background: var(--danger);
-  border-color: var(--danger);
+:focus-visible {
+  outline: 4px solid var(--pen);
+  outline-offset: 3px;
 }
 
-button:disabled {
-  opacity: 0.55;
-  cursor: default;
-}
-
-.problem {
-  margin-top: 1rem;
-}
-
-/* A strip of ticker tape. */
-
-.riskiest {
-  margin-top: 1.75rem;
-  container-type: inline-size;
-}
-
-.tape {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  background: var(--raised);
-  box-shadow: 0 1px 2px rgb(60 10 20 / 25%);
-}
-
-.tape button {
-  width: 100%;
-  min-height: 2.9rem;
-  padding: 0 0.25rem;
-  border: 0;
-  background: none;
-  color: var(--ink);
-  font-stretch: 105%;
-  letter-spacing: 0.01em;
-}
-
-/* One strip where six tickers fit, three by two where they do not. */
-@container (min-width: 33rem) {
-  .tape {
-    display: flex;
-    width: fit-content;
-  }
-
-  .tape button {
-    padding: 0 1.05rem;
-  }
-}
-
-.tape button:hover {
-  background: var(--ink);
-  color: var(--page);
-}
-
-.tape button:focus-visible {
-  outline-offset: -4px;
-}
-
-/* The penny folder: a blue card with 100 cut-out slots. Open, it has two leaves and a crease. */
-
-.folder {
-  padding: clamp(1.1rem, 3vw, 1.75rem);
-  border-radius: 5px;
-  background: var(--folder);
-  color: var(--printed);
-  box-shadow:
-    0 1px 2px rgb(40 5 15 / 45%),
-    0 18px 34px -14px rgb(40 5 15 / 45%);
-}
-
-.leaf {
-  min-width: 0;
-  container-type: inline-size;
-}
-
-.slots {
-  display: block;
-  width: 100%;
-  overflow: visible;
-}
-
-.slots .held {
-  fill: var(--crease);
-}
-
-.slots .fell {
-  stroke: var(--crease);
-  stroke-width: 0.4;
-}
-
-.slots .paper {
-  stop-color: var(--page);
-}
-
-/* The card casts a shadow into the slot, so it reads as a hole and not as a pale coin. */
-.slots .shade {
-  stop-color: light-dark(#a9767f, #000);
-}
-
-.slots .glint {
-  stop-color: #f3b183;
-}
-
-.slots .copper {
-  stop-color: #cf7a45;
-}
-
-.slots .brown {
-  stop-color: #8c4520;
-}
-
-.slots .face {
-  stroke: #9a5028;
-  stroke-width: 0.22;
-}
-
-.relief text {
-  fill: #7e3b19;
-  font-size: 4.1px;
-  font-weight: 800;
-  font-stretch: 90%;
-  text-anchor: middle;
-}
-
-.relief .lit {
-  fill: #ffd3b0;
-}
-
-@container (max-width: 13rem) {
-  .relief {
-    display: none;
-  }
-}
-
-.leaf figcaption {
-  min-height: 5.2rem;
-  margin-top: 1.1rem;
-  font-size: 1.05rem;
-  line-height: 1.35;
-  text-wrap: balance;
-}
-
-.leaf strong {
-  display: block;
-  margin-bottom: 0.2rem;
-  color: #fff;
-  font-size: clamp(1.5rem, 14cqi, 2.6rem);
-  font-weight: 850;
-  font-stretch: 118%;
-  letter-spacing: -0.03em;
-  line-height: 1.05;
-}
-
-.key {
-  margin-top: 0.9rem;
-  color: #c3cde6;
-  font-size: 0.925rem;
-  line-height: 1.4;
-}
-
-.open {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0 clamp(1.6rem, 5vw, 3.25rem);
-  background: linear-gradient(
-      90deg,
-      transparent calc(50% - 12px),
-      var(--crease) 50%,
-      rgb(255 255 255 / 14%) calc(50% + 1px),
-      transparent calc(50% + 10px)
-    )
-    var(--folder);
-}
-
-.open .key {
-  grid-column: 1;
-}
-
-/* Fallen pennies are only ever seen falling. */
-.drop {
-  display: none;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .drop {
-    display: inline;
-    opacity: 0;
-    animation: drop 760ms cubic-bezier(0.5, 0, 0.9, 0.55) backwards;
-  }
-
-  @keyframes drop {
-    from {
-      opacity: 1;
-      transform: none;
-    }
-
-    70% {
-      opacity: 1;
-    }
-
-    to {
-      opacity: 0;
-      transform: translateY(105px) rotate(70deg);
-    }
-  }
-}
-
-/* One stock. */
-
-.result {
-  padding-block: 1.5rem 1rem;
-}
-
-.summary,
-.evidence {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 1.75rem clamp(2.5rem, 5vw, 4.5rem);
-}
-
-.evidence {
-  margin-top: clamp(2.5rem, 5vw, 4rem);
-}
-
-.evidence > div {
-  min-width: 0;
-}
-
-.result h2 span {
-  display: block;
-  margin-top: 0.3rem;
-  color: var(--quiet);
-  font-size: 1.1rem;
-  font-weight: 450;
-  font-stretch: 100%;
-  letter-spacing: 0;
-}
-
-.verdict {
-  margin-top: 1.25rem;
-  font-size: clamp(2.6rem, 6.4vw, 4.6rem);
-  line-height: 0.98;
-  letter-spacing: -0.045em;
-}
-
-.verdict.danger {
-  color: var(--danger);
-}
-
-.verdict.caution {
-  color: var(--caution);
-}
-
-/* Quieter on purpose: finding nothing must not sound like good news. */
-.verdict.neutral {
-  font-size: clamp(1.6rem, 3vw, 2.1rem);
-  line-height: 1.1;
-  letter-spacing: -0.03em;
-}
-
-.mark {
-  width: 0.78em;
-  height: 0.78em;
-  margin-right: 0.18em;
-  vertical-align: -0.06em;
-}
-
-.lead {
-  max-width: 36rem;
-  font-size: 1.15rem;
-  line-height: 1.5;
-}
-
-h2 + .lead,
-.lead + .lead,
-.when {
-  margin-top: 1rem;
-}
-
-.when,
-footer,
-.readout {
-  color: var(--quiet);
-  font-size: 0.975rem;
-}
-
-.when {
-  max-width: 36rem;
-}
-
-.signs > li,
-.note {
-  padding: 1.1rem 0;
-  border-top: 1px solid var(--hairline);
-}
-
-.plain > li {
-  padding: 0.35rem 0;
-}
-
-.signs p {
-  color: var(--quiet);
-}
-
-.meter {
-  position: relative;
-  height: 12px;
-  margin: 0.65rem 0 0.55rem;
-  background: color-mix(in srgb, var(--danger) 18%, transparent);
-}
-
-.meter .fill {
-  display: block;
-  height: 100%;
-  background: var(--danger);
-}
-
-.meter .usual {
+.unseen {
   position: absolute;
-  top: -4px;
-  width: 3px;
-  height: 20px;
-  background: var(--ink);
-  box-shadow: 0 0 0 2px var(--page);
-}
-
-.plot {
+  width: 1px;
+  height: 1px;
   overflow: hidden;
-  touch-action: pan-y;
+  clip-path: inset(50%);
 }
 
-.plot svg {
-  display: block;
+.demo {
+  max-width: none;
+  padding: 0.5rem var(--edge) 0.3rem;
+  color: var(--lamp);
+  background: var(--night);
 }
 
-.chart text {
-  fill: var(--quiet);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
+/* The line, and the words in front of it. */
+
+.stage {
+  position: relative;
+  min-height: 34rem;
+  padding: clamp(1.75rem, 4vw, 3.5rem) var(--edge) clamp(15rem, 36svh, 24rem);
 }
 
-.chart .grid {
-  stroke: var(--hairline);
+.words {
+  position: relative;
+  width: min(100%, 46rem);
+  pointer-events: none;
 }
 
-.chart .cross {
-  stroke: var(--quiet);
+.words > * {
+  pointer-events: auto;
 }
 
-.chart .line {
+.stage.right .words {
+  margin-left: auto;
+}
+
+.line {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.road {
   fill: none;
-  stroke: var(--ink);
-  stroke-width: 2.5;
+  stroke: currentColor;
+  stroke-width: 15;
   stroke-linejoin: round;
   stroke-linecap: round;
 }
 
-.chart .end {
-  fill: var(--ink);
-  stroke: var(--page);
-  stroke-width: 2;
+.pen {
+  fill: none;
+  stroke: var(--pen);
+  stroke-width: 3.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.note text {
+  fill: var(--pen);
+  font-family: "Shantell Sans Variable", cursive;
+  font-weight: 650;
+}
+
+.seen {
+  fill: var(--sign);
+  stroke: currentColor;
+  stroke-width: 6;
+}
+
+.reader {
+  position: absolute;
+  inset: 0;
+  touch-action: pan-y;
+}
+
+.reader:focus-visible {
+  outline-offset: -6px;
+}
+
+/* First screen. */
+
+.home {
+  min-height: calc(100svh - 4rem);
+  padding-block: clamp(1.5rem, 3vw, 2.75rem) 25rem;
+}
+
+.home .words {
+  width: clamp(20rem, 48vw, 36rem);
+}
+
+.home h1 {
+  font-size: clamp(3.4rem, 8vw, 8rem);
+  line-height: 0.87;
+}
+
+.home p {
+  margin-top: 1.3rem;
+  font-size: clamp(1.1rem, 1.5vw, 1.35rem);
+  line-height: 1.38;
+}
+
+.under {
+  position: absolute;
+  bottom: 1.6rem;
+  left: var(--edge);
+  width: min(100% - 2 * var(--edge), 30rem);
+}
+
+label {
+  display: block;
+  margin-bottom: 0.3rem;
+  font-weight: 900;
+  font-size: 1.2rem;
+  letter-spacing: -0.02em;
+}
+
+.search {
+  display: flex;
+  max-width: 30rem;
+}
+
+/* Overpass sits high on its line, as road letters do, so boxed text is nudged down. */
+.search input,
+.search button {
+  height: 3.6rem;
+  padding: 0.28rem 1rem 0;
+  border: 5px solid var(--ink);
+  font-size: 1.25rem;
+  font-weight: 900;
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  color: var(--ink);
+  background: var(--field);
+}
+
+.search input::placeholder {
+  color: color-mix(in srgb, var(--ink) 62%, var(--field));
+  font-weight: 500;
+}
+
+.search button {
+  color: var(--sign);
+  background: var(--ink);
+  white-space: nowrap;
+}
+
+.home .riskiest,
+.more .riskiest {
+  margin-top: 1rem;
+  font-size: 1.05rem;
+}
+
+.riskiest button {
+  margin-left: 0.25em;
+  padding: 0.35rem 0.2rem 0.2rem;
+  border: 0;
+  color: inherit;
+  background: none;
+  font-weight: 900;
+  text-decoration: underline;
+  text-decoration-thickness: 0.12em;
+  text-underline-offset: 0.16em;
+}
+
+.riskiest button:hover {
+  color: var(--pen);
+}
+
+[role="alert"] {
+  padding: 0.7rem 1rem 0.5rem;
+  color: var(--lamp);
+  background: var(--night);
+}
+
+/* The game. */
+
+.game {
+  --pen: var(--go-ink);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 21rem);
+  color: var(--go-ink);
+  background: var(--go);
+}
+
+.play {
+  display: flex;
+  flex-direction: column;
+}
+
+.play .stage {
+  flex: 1;
+  padding-bottom: clamp(13rem, 32svh, 20rem);
+}
+
+.play .words {
+  width: min(100%, 35rem);
+}
+
+.game h2 {
+  font-size: clamp(2.8rem, 5.6vw, 5.4rem);
+  line-height: 0.92;
+}
+
+.game .total {
+  font-size: 1.55em;
+  line-height: 0.95;
+  font-variant-numeric: tabular-nums;
+}
+
+.game .words p {
+  margin-top: 0.8rem;
+  font-size: 1.2rem;
+  line-height: 1.36;
+}
+
+.after {
+  stroke: var(--after);
+  stroke-dasharray: 1;
+  animation: happen 1.3s cubic-bezier(0.3, 0, 0.3, 1);
+}
+
+@keyframes happen {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+.play .note {
+  animation: write 0.2s 0.1s backwards;
+}
+
+.play .note:last-of-type {
+  animation-delay: 1.2s;
+}
+
+.play .note:first-of-type {
+  animation-delay: 0s;
+}
+
+@keyframes write {
+  from {
+    opacity: 0;
+  }
+}
+
+.press {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.9rem 1.4rem;
+  padding: 1.4rem var(--edge) 2rem;
+  color: var(--go);
+  background: var(--go-ink);
+}
+
+.press p {
+  flex: 1 16rem;
+  font-size: 1rem;
+  line-height: 1.35;
+  color: light-dark(#bfe9cd, #0c3a20);
+}
+
+.buy {
+  min-height: 4.6rem;
+  padding: 0.35rem 2.1rem 0;
+  border: 0;
+  color: light-dark(#03140a, #fff);
+  background: light-dark(#1fd668, #04331a);
+  font-size: 1.75rem;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+}
+
+.buy:active {
+  transform: translateY(3px);
+}
+
+.press :focus-visible {
+  outline-color: light-dark(#fff, #04331a);
+}
+
+.walk {
+  min-height: 2.75rem;
+  padding: 0.3rem 0.3rem 0;
+  border: 0;
+  color: light-dark(#fff, #04331a);
+  background: none;
+  font-size: 1.2rem;
+  font-weight: 900;
+  text-decoration: underline;
+  text-decoration-thickness: 0.12em;
+  text-underline-offset: 0.18em;
+}
+
+.slip {
+  padding: clamp(1.75rem, 4vw, 3.5rem) 1.6rem 2rem;
+  color: var(--go-ink);
+  background: var(--slip);
+}
+
+.slip h3,
+.slip b {
+  font-size: 1.45rem;
+  letter-spacing: -0.03em;
+}
+
+.slip h3 {
+  margin-bottom: 0.4rem;
+}
+
+.slip li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  padding: 0.7rem 0 0.4rem;
+  line-height: 1.25;
+}
+
+.slip span {
+  grid-column: 1 / -1;
+}
+
+.sum {
+  margin-top: 0.7rem;
+  padding-top: 0.9rem;
+  border-top: 5px solid;
+  font-weight: 900;
+  font-size: 1.2rem;
+}
+
+/* One stock. */
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 0.8rem 2rem;
+  padding: 1.2rem var(--edge) 0;
+}
+
+.bar > a {
+  padding-block: 0.6rem 0.4rem;
+  font-weight: 900;
+  font-size: 1.5rem;
+  letter-spacing: -0.035em;
+  text-decoration: none;
+}
+
+.bar > a:hover {
+  text-decoration: underline;
+}
+
+.bar form {
+  display: flex;
+  flex: 0 1 32rem;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.bar label {
+  margin: 0.2rem 0 0;
+  white-space: nowrap;
+}
+
+.bar .search {
+  flex: 1;
+  min-width: 0;
+}
+
+.bar input,
+.bar .search button {
+  height: 3rem;
+  font-size: 1.1rem;
+}
+
+.result h1,
+.plain h1 {
+  font-size: clamp(2.7rem, 5.7vw, 5.7rem);
+  line-height: 0.92;
+}
+
+.result .words p,
+.plain p {
+  margin-top: 0.9rem;
+  font-size: 1.2rem;
+}
+
+.result .company,
+.plain .company {
+  margin-top: 1rem;
+  font-weight: 900;
+}
+
+.result .company + p {
+  margin-top: 0.15rem;
+}
+
+.plain {
+  padding: clamp(1.75rem, 4vw, 3.5rem) var(--edge) 3rem;
+}
+
+.plain .evidence {
+  padding-inline: 0;
+}
+
+.caption {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 3rem;
+  padding: 0.75rem var(--edge) 0.55rem;
+  color: var(--lamp);
+  background: var(--night);
+}
+
+.caption p {
+  max-width: none;
 }
 
 .readout {
-  margin-top: 0.4rem;
-}
-
-.readout strong {
-  color: var(--ink);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
 }
 
 .matches {
-  display: grid;
-  gap: 0.5rem;
-  max-width: 36rem;
   margin-top: 1rem;
 }
 
 .matches button {
-  width: 100%;
-  min-height: 3rem;
-  padding: 0.6rem 1rem;
-  border: 1px solid var(--hairline);
-  background: var(--raised);
-  color: var(--ink);
-  font-weight: 400;
+  padding: 0.5rem 0 0.3rem;
+  border: 0;
+  color: inherit;
+  background: none;
+  font-size: 1.3rem;
   text-align: left;
 }
 
 .matches button:hover {
-  border-color: var(--ink);
+  text-decoration: underline;
+}
+
+.evidence {
+  display: grid;
+  gap: 1.2rem;
+  padding: clamp(2.5rem, 5vw, 4.5rem) var(--edge) 2rem;
+}
+
+.signs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2.2fr);
+  gap: 0.6rem clamp(1.5rem, 5vw, 5rem);
+  padding-bottom: 2rem;
+}
+
+.signs h2 {
+  font-size: clamp(1.7rem, 2.8vw, 2.6rem);
+  line-height: 1;
+}
+
+.signs li {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 0.2rem 2rem;
+}
+
+.signs li + li {
+  margin-top: 2rem;
+}
+
+.signs h3 {
+  font-size: clamp(1.4rem, 2.1vw, 1.95rem);
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+}
+
+.signs b {
+  display: block;
+  margin-bottom: 0.15rem;
+  font-size: clamp(1.4rem, 2.1vw, 1.95rem);
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+}
+
+.more {
+  padding: 0 var(--edge) 3rem;
 }
 
 /* The questions. */
 
-.ask {
-  margin-top: clamp(2.5rem, 6vw, 4.5rem);
-  padding-block: clamp(2.5rem, 6vw, 4.5rem);
-  background: var(--band);
-  color: #f8dfe1;
+.send {
+  padding: clamp(3rem, 7vw, 6.5rem) var(--edge);
+  color: var(--lamp);
+  background: var(--night);
+  --pen: var(--lamp);
 }
 
-.home + .ask {
-  margin-top: 0;
+.send h2 {
+  font-size: 1.5rem;
+  letter-spacing: -0.03em;
 }
 
-.ask dl {
-  display: grid;
-  gap: 1.75rem clamp(2.5rem, 6vw, 5.5rem);
-  margin-top: 2rem;
+.send .ask {
+  max-width: 21em;
+  margin: 1.2rem 0 1.8rem;
+  font-size: clamp(1.9rem, 4.4vw, 4.2rem);
+  font-weight: 900;
+  line-height: 1.02;
+  letter-spacing: -0.04em;
 }
 
-dt {
-  font-size: 1.3rem;
-  font-weight: 700;
-  font-stretch: 108%;
-  line-height: 1.25;
-  text-wrap: balance;
+.send button {
+  min-width: 14.5rem;
+  min-height: 3.4rem;
+  padding: 0.28rem 1.3rem 0;
+  border: 0;
+  color: #111;
+  background: var(--lamp);
+  font-size: 1.2rem;
+  font-weight: 900;
 }
 
-dd {
-  max-width: 32rem;
-  margin-top: 0.3rem;
-  color: #e6bcc2;
+.send button + p {
+  margin-top: 2.2rem;
 }
 
-.help {
-  margin-top: 2.25rem;
+.send ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 2rem;
+  margin-top: 1.4rem;
+  font-weight: 900;
 }
+
+/* The small print. */
 
 .end {
-  padding-block: 1.5rem 3rem;
-}
-
-details {
-  max-width: 46rem;
-  padding: 1rem 0;
+  padding: 2.2rem var(--edge) 2.5rem;
 }
 
 summary {
-  font-weight: 650;
+  width: fit-content;
+  padding-block: 0.4rem;
+  font-weight: 900;
+  font-size: 1.25rem;
+  letter-spacing: -0.02em;
   cursor: pointer;
 }
 
 details p {
+  max-width: 42em;
   margin-top: 0.9rem;
 }
 
-@media (min-width: 40rem) {
-  .ask dl {
-    grid-template-columns: 1fr 1fr;
+details {
+  margin-bottom: 1.6rem;
+}
+
+@media (max-width: 60rem) {
+  .game {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .slip {
+    padding: 1.6rem var(--edge) 2.2rem;
   }
 }
 
-@media (min-width: 48rem) {
-  .top.home {
-    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+@media (max-width: 43.75rem) {
+  .road {
+    stroke-width: 11;
+  }
+
+  .stage,
+  .home {
+    min-height: 0;
+  }
+
+  .stage {
+    padding-bottom: 19rem;
+  }
+
+  .play .stage {
+    padding-bottom: 17rem;
+  }
+
+  .home {
+    padding-bottom: 32rem;
+  }
+
+  .bar form {
+    flex-basis: 100%;
+    min-width: 0;
+  }
+
+  .signs b {
+    display: inline;
+    font-size: inherit;
+    letter-spacing: inherit;
+  }
+
+  .bar label {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+
+  .home .words {
+    width: 100%;
+  }
+
+  .signs,
+  .signs li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .buy {
+    flex: 1 1 100%;
   }
 }
 
-@media (min-width: 60rem) {
-  .top header {
-    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
-    gap: clamp(2.5rem, 5vw, 4.5rem);
-    align-items: end;
-  }
-
-  .top:not(.home) h1 {
-    padding-bottom: 1.05rem;
-  }
-
-  .summary {
-    grid-template: "says folder" auto "means folder" 1fr / minmax(0, 5fr) minmax(0, 6fr);
-  }
-
-  .says {
-    grid-area: says;
-  }
-
-  .means {
-    grid-area: means;
-  }
-
-  .summary .folder {
-    grid-area: folder;
-    align-self: start;
-  }
-
-  .evidence {
-    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+@media (prefers-reduced-motion: reduce) {
+  .after,
+  .play .note {
+    animation: none;
   }
 }

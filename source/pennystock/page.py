@@ -1,8 +1,8 @@
-"""The stock check page: every rating worked out once a day, saved as two files, and a local server.
+"""The stock check page: every rating worked out once a day, saved as files, and a local server.
 
 A rating uses finished trading days only, so it does not change until the next close. That is why the
 page (in `web/`) reads saved files and needs no server of its own. Prices are kept in a separate file,
-because ratings may be shared but Yahoo's prices may not.
+because ratings may be shared but Yahoo's prices may not. The pretend trades in `trades.json` are prices too.
 """
 import json
 from functools import partial
@@ -20,6 +20,7 @@ from .storage import DEFAULT_WORKSPACE, ROOT, atomic_text, writer_lock
 
 RATINGS, SITE, DEMO = ROOT / "runs" / "ratings", ROOT / "web" / "dist", ROOT / "web" / "demo"
 FILES = ("ratings.json", "prices.json")
+SERVED = (*FILES, "trades.json")  # Written by `lab reference`, not by the daily run.
 SHOWN = 65  # Sessions in the price chart.
 REASONS = {"price": "costs more than this check covers. It was only tested on stocks at $5 or less, so it gives no rating.",
            "gone": "is no longer in the lists of U.S. exchange stocks. It may have been delisted, or changed its symbol."}
@@ -33,7 +34,8 @@ def _slim(result):
     if result["similar"]:
         kept |= {"fell": result["similar"]["fell"], "higher": result["similar"]["higher"]}
     kept["signs"] = [{"text": s["text"], "fell": s["fell"], "usual": s.get("others_fell", result["usual"])}
-                     | {k: s[k] for k in ("against", "note") if k in s} for s in result["signs"]]
+                     | {k: s[k] for k in ("against", "note") if k in s}
+                     | ({"pitch": True} if s["sign"] in check.PITCH else {}) for s in result["signs"]]
     return kept
 
 
@@ -72,7 +74,7 @@ def save(bars, names, model, state, folder=RATINGS, now=None, filed=None):
     current = {t: r["estimate"] for t, r in found.items() if "estimate" in r and r["session"] >= usual_day}
     ratings = {"session": usual_day, "usual": past["all"]["fell"], "rated": sum(r["state"] == "checked" for r in stocks.values()),
                "past": {k: past["all"][k] for k in ("days", "stocks")} | {k: past[k] for k in ("first", "last")},
-               "doubled": past["signs"]["run_up"][-1]["fell"], "riskiest": sorted(current, key=current.get, reverse=True)[:6],
+               "doubling": past["doubling"], "riskiest": sorted(current, key=current.get, reverse=True)[:6],
                "filings_through": filed["through"] if filed else None,
                "stocks": stocks, "others": _others(state, stocks), "reasons": REASONS}
     chart = {"sessions": sessions, "closes": {t: [c.get(d) for d in sessions] for t, c in closes.items()}}
@@ -104,7 +106,7 @@ class _Handler(SimpleHTTPRequestHandler):
 
     def translate_path(self, path):
         folder, _, name = urlsplit(path).path.rpartition("/")
-        return str(self.ratings / name) if folder == "/data" and name in FILES else super().translate_path(path)
+        return str(self.ratings / name) if folder == "/data" and name in SERVED else super().translate_path(path)
 
     def end_headers(self):
         self.send_header("Cache-Control", "no-cache")

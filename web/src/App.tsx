@@ -1,24 +1,30 @@
 import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { clean, day, find, load, outOf100, type Prices, type Ratings, suggest } from "./data";
-import { Key, Pennies } from "./Pennies";
+import { clean, day, find, load, outOf100, type Prices, type Ratings, suggest, type Trades } from "./data";
+import { Game } from "./Game";
+import { Line } from "./Line";
 import { Result } from "./Result";
+import { SendBack } from "./SendBack";
 
-const TITLE = "Check a penny stock before you buy";
+const TITLE = "You are not early: check a penny stock before you buy";
 const fromAddress = () => clean(new URLSearchParams(window.location.search).get("stock") ?? "");
+const date = (session: string) => day(session, { weekday: undefined, year: "numeric" });
 
 export function App() {
   const [ratings, setRatings] = useState<Ratings>();
   const [prices, setPrices] = useState<Prices>();
+  const [trades, setTrades] = useState<Trades>();
   const [failed, setFailed] = useState(false);
   const [asked, setAsked] = useState(fromAddress);
   const [typed, setTyped] = useState(asked);
   const heading = useRef<HTMLHeadingElement>(null);
+  const box = useRef<HTMLInputElement>(null);
   const moved = useRef(false);
 
   useEffect(() => {
     load<Ratings>("ratings").then(setRatings, () => setFailed(true));
-    // The page is complete without the chart, so a problem here stays quiet.
+    // The page is complete without the chart or the game, so problems here stay quiet.
     load<Prices>("prices").then(setPrices, () => undefined);
+    load<Trades>("trades").then(setTrades, () => undefined);
     const back = () => {
       setAsked(fromAddress());
       setTyped(fromAddress());
@@ -42,7 +48,10 @@ export function App() {
   useEffect(() => {
     document.title = found?.kind === "stock" ? `${found.ticker}: ${found.stock.level ?? "not rated"}` : TITLE;
     // Only after a search, so opening the page never jumps.
-    if (found && moved.current) heading.current?.focus();
+    if (found && moved.current) {
+      window.scrollTo(0, 0);
+      heading.current?.focus();
+    }
     moved.current = false;
   }, [found]);
 
@@ -51,136 +60,132 @@ export function App() {
     choose(typed);
   };
 
-  const riskiest = ratings && ratings.riskiest.length > 0 && (
-    <div className="riskiest">
-      <p id="riskiest">Highest risk at the last close</p>
-      <ul className="tape" aria-labelledby="riskiest">
-        {ratings.riskiest.map((ticker) => (
-          <li key={ticker}>
-            <button type="button" onClick={() => choose(ticker)}>
-              {ticker}
-            </button>
-          </li>
-        ))}
-      </ul>
-    </div>
+  const search = (
+    <form onSubmit={submit}>
+      <label htmlFor="stock">{asked ? "Check another" : "What did they tell you to buy?"}</label>
+      <div className="search">
+        <input
+          id="stock"
+          ref={box}
+          value={typed}
+          onChange={(event) => setTyped(event.target.value)}
+          list="options"
+          placeholder="Ticker or company"
+          maxLength={60}
+          autoComplete="off"
+          autoCapitalize="characters"
+          spellCheck={false}
+        />
+        <datalist id="options">
+          {options.map(({ ticker, company }) => (
+            <option key={ticker} value={ticker}>
+              {company}
+            </option>
+          ))}
+        </datalist>
+        <button type="submit" disabled={!ratings}>
+          Check it
+        </button>
+      </div>
+    </form>
   );
+  const problem = failed && (
+    <p role="alert">
+      The ratings could not be loaded. Run <code>python observatory.py page --update</code>, then reload this
+      page.
+    </p>
+  );
+  const riskiest = ratings && ratings.riskiest.length > 0 && (
+    <p className="riskiest">
+      Riskiest at the last close:{" "}
+      {ratings.riskiest.slice(0, 5).map((ticker) => (
+        <button key={ticker} type="button" onClick={() => choose(ticker)}>
+          {ticker}
+        </button>
+      ))}
+    </p>
+  );
+  const doubling = ratings?.doubling;
+  const fallen = doubling && Math.round((1 - (doubling.path[doubling.before + doubling.hold] ?? 1)) * 100);
 
   return (
     <main>
       {ratings?.demo && (
         <p className="demo">Example data. These companies are made up; the past rates are real.</p>
       )}
-      <div className={asked ? "wrap top" : "wrap top home"}>
-        <header>
-          <h1>{asked ? <a href="./">{TITLE}</a> : TITLE}</h1>
-          {!asked && (
-            <p className="lede">
-              See the warning signs, and how often stocks like it fell sharply within ten trading days.
-            </p>
+      {asked ? (
+        <>
+          <header className="bar">
+            <a href="./">You are not early</a>
+            {search}
+          </header>
+          {problem}
+          {ratings && found && (
+            <Result found={found} ratings={ratings} prices={prices} heading={heading} choose={choose} />
           )}
-          <form onSubmit={submit}>
-            <label htmlFor="stock">Ticker or company name</label>
-            <div className="search">
-              <input
-                id="stock"
-                value={typed}
-                onChange={(event) => setTyped(event.target.value)}
-                list="options"
-                maxLength={60}
-                autoComplete="off"
-                autoCapitalize="characters"
-                spellCheck={false}
-              />
-              <datalist id="options">
-                {options.map(({ ticker, company }) => (
-                  <option key={ticker} value={ticker}>
-                    {company}
-                  </option>
-                ))}
-              </datalist>
-              <button type="submit" disabled={!ratings}>
-                Check it
-              </button>
-            </div>
-          </form>
-          {failed && (
-            <p role="alert" className="problem">
-              The ratings could not be loaded. Run <code>python observatory.py page --update</code>, then
-              reload this page.
-            </p>
-          )}
-          {!asked && riskiest}
-        </header>
-        {!asked && !failed && (
-          <div className="folder">
-            <Pennies share={ratings?.doubled}>
-              penny stocks that had just doubled in six days soon fell sharply
-            </Pennies>
-            <Key />
-          </div>
-        )}
-      </div>
-
-      {ratings && found && (
-        <div className="wrap">
-          <Result found={found} ratings={ratings} prices={prices} heading={heading} choose={choose} />
-          {riskiest}
-        </div>
-      )}
-
-      <section className="ask">
-        <div className="wrap">
-          <h2>Before you buy, ask yourself</h2>
-          <dl>
-            <div>
-              <dt>Who told me about this?</dt>
-              <dd>Be careful with strangers, group chats, and posts that promise a big move.</dd>
-            </div>
-            <div>
-              <dt>Why is it going up?</dt>
-              <dd>Look for a real company filing, not a post about one.</dd>
-            </div>
-            <div>
-              <dt>Am I late?</dt>
-              <dd>
-                {ratings
-                  ? `Of penny stocks that had just doubled in six days, ${outOf100(ratings.doubled)} of 100 soon fell sharply.`
-                  : "Most penny stocks that had just doubled soon fell sharply."}
-              </dd>
-            </div>
-            <div>
-              <dt>Would I still want it if it had not already gone up?</dt>
-              <dd>If the answer is no, the rise is what is selling it to you.</dd>
-            </div>
-          </dl>
-          <p className="help">
-            Official help:{" "}
-            <a href="https://www.investor.gov/protect-your-investments/fraud/types-fraud/microcap-fraud">
-              how these scams work
-            </a>
-            , <a href="https://www.sec.gov/edgar/search/">company filings</a>,{" "}
-            <a href="https://www.sec.gov/tcr">report a scam to the SEC</a>
+          {found && <div className="more">{riskiest}</div>}
+        </>
+      ) : (
+        <Line
+          className="home"
+          under={
+            <>
+              {search}
+              {problem || riskiest}
+            </>
+          }
+          values={doubling?.path ?? []}
+          notes={
+            doubling
+              ? [
+                  { at: doubling.before, text: "you hear about it here", ring: true },
+                  { at: doubling.before + doubling.hold, text: `two weeks later, down ${fallen}%` },
+                  { at: doubling.before - 6, text: "nobody texts you here", below: true },
+                ]
+              : []
+          }
+        >
+          <h1>You are not early.</h1>
+          <p>
+            {doubling
+              ? `This is the usual path of ${doubling.stocks} real penny stocks that doubled in six days. When you hear that one doubled, you're standing at the top.`
+              : "When you hear that a penny stock doubled, you're usually standing at the top."}
           </p>
-        </div>
-      </section>
-
-      <div className="wrap end">
+        </Line>
+      )}
+      {!asked && ratings && trades && trades.trades.length > 0 && (
+        <Game
+          trades={trades}
+          doubling={ratings.doubling}
+          madeUp={Boolean(ratings.demo)}
+          check={() => {
+            box.current?.focus();
+            window.scrollTo(0, 0);
+          }}
+        />
+      )}
+      <SendBack />
+      <div className="end">
         {ratings && (
           <details>
-            <summary>How this works, and what it cannot tell you</summary>
+            <summary>How this works, and what it can't tell you</summary>
             <p>
               <strong>“Fell sharply”</strong> means a big drop within ten trading days: more than 10% the next
               day, 15% after five days, 20% after ten, or 25% at any close. A jump that fully reversed counts
               too.
             </p>
             <p>
-              <strong>The numbers</strong> are counts from {ratings.past.days.toLocaleString("en-US")} past
-              days on {ratings.past.stocks.toLocaleString("en-US")} stocks,{" "}
-              {day(ratings.past.first, { weekday: undefined, year: "numeric" })} to{" "}
-              {day(ratings.past.last, { weekday: undefined, year: "numeric" })}. A machine learning model
-              groups stocks that looked alike, and it had not been trained on those days. It is still being
-              tested on new days, so this may change.
+              <strong>The big line</strong> takes {ratings.doubling.stocks} stocks, lines them up on the first
+              day each had doubled, and shows the middle one on every day around it. Lining them up that way
+              is what makes the peak so sharp. The fall after it is the finding: ten trading days later,{" "}
+              {outOf100(ratings.doubling.lower)} of 100 were lower. That people hear about a stock at the top
+              is our view, not something we measured.
+            </p>
+            <p>
+              <strong>The counts</strong> come from {ratings.past.days.toLocaleString("en-US")} past days on{" "}
+              {ratings.past.stocks.toLocaleString("en-US")} stocks, {date(ratings.past.first)} to{" "}
+              {date(ratings.past.last)}. A machine learning model groups stocks that looked alike, and it had
+              not been trained on those days. It is still being tested on new days, so this may change.
             </p>
             <p>
               <strong>SEC filings</strong> are checked for two papers that often came before sharp falls: a
@@ -188,7 +193,7 @@ export function App() {
               other kinds were tested and did not help.
             </p>
             <p>
-              <strong>It cannot tell you</strong> whether a stock is being manipulated, why it moved, or what
+              <strong>It can't tell you</strong> whether a stock is being manipulated, why it moved, or what
               will happen to this one. It leaves out companies that were delisted before late 2026, so real
               results were probably worse.
             </p>

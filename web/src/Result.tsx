@@ -1,48 +1,28 @@
-import { type Ref, useId } from "react";
-import { day, type Found, outOf100, type Prices, type Ratings, type Sign, type Stock } from "./data";
-import { Key, Pennies } from "./Pennies";
-import { PriceChart } from "./PriceChart";
+import { type Ref, useState } from "react";
+import { day, dollars, type Found, outOf100, type Prices, type Ratings, type Sign, type Stock } from "./data";
+import { Line, type Note } from "./Line";
 
-const TONE = {
-  "Very high risk": "danger",
-  "High risk": "danger",
-  "Raised risk": "caution",
-  "Some warning signs": "caution",
-  // Never green: finding nothing is not good news, only no news.
-  "No warning signs found": "neutral",
-} as const;
-
-function Mark({ tone }: { tone: string }) {
+function Signs({ title, signs, rated }: { title: string; signs: Sign[]; rated: boolean }) {
+  if (!signs.length) return null;
   return (
-    <svg className="mark" viewBox="0 0 24 24" aria-hidden="true">
-      {tone === "neutral" ? (
-        <path
-          d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M8 12h8"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-        />
-      ) : (
-        <path d="M12 2 23 21H1zM11 9v6h2V9zm0 7.5v2h2v-2z" fill="currentColor" fillRule="evenodd" />
-      )}
-    </svg>
-  );
-}
-
-function SignRow({ sign, rated }: { sign: Sign; rated: boolean }) {
-  if (!rated) return <li>{sign.text}</li>;
-  return (
-    <li>
-      <h4>{sign.text}</h4>
-      <div className="meter" aria-hidden="true">
-        <span className="fill" style={{ width: `${sign.fell * 100}%` }} />
-        <span className="usual" style={{ left: `${sign.usual * 100}%` }} />
-      </div>
-      <p>
-        {outOf100(sign.fell)} of 100 fell sharply after this, against {outOf100(sign.usual)} for{" "}
-        {sign.against ?? "penny stocks overall"}.
-      </p>
-    </li>
+    <div className="signs">
+      <h2>{title}</h2>
+      <ul>
+        {signs.map((sign) => (
+          <li key={sign.text}>
+            <h3>{sign.text}</h3>
+            {rated && (
+              <p>
+                <b>{outOf100(sign.fell)} of 100</b>{" "}
+                {sign.against
+                  ? `fell sharply after this, against ${outOf100(sign.usual)} for ${sign.against}.`
+                  : `fell sharply after this. The usual is ${outOf100(sign.usual)}.`}
+              </p>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -64,51 +44,56 @@ function When({ stock, filings }: { stock: Stock; filings: string | null }) {
   );
 }
 
-function Verdict({ level }: { level: NonNullable<Stock["level"]> }) {
-  return (
-    <p className={`verdict ${TONE[level]}`}>
-      <Mark tone={TONE[level]} />
-      {level}
-    </p>
-  );
+function headline(ticker: string, stock?: Stock) {
+  if (stock?.state !== "checked") return `We can't rate ${ticker}.`;
+  // Never good news, only no news.
+  if (stock.level === "No warning signs found") return `Nothing stands out about ${ticker}.`;
+  if (stock.fell !== undefined)
+    return `${outOf100(stock.fell)} of 100 stocks like ${ticker} soon fell sharply.`;
+  return stock.level === "Some warning signs"
+    ? `${ticker} has some warning signs.`
+    : `${ticker} is ${(stock.level ?? "").toLowerCase()}.`;
 }
 
-function Compare({ ticker, stock, usual }: { ticker: string; stock: Stock; usual: number }) {
-  if (stock.fell === undefined) return null;
-  return (
-    <div className="folder open">
-      <Pennies share={stock.fell}>
-        stocks that looked like {ticker}
-        {stock.similar_filing && " and had a filing like this"} fell sharply
-      </Pennies>
-      <Pennies share={usual}>penny stocks overall fell sharply</Pennies>
-      <Key />
-    </div>
-  );
-}
-
-function Meaning({ stock }: { stock: Stock }) {
+function Meaning({ stock, usual }: { stock: Stock; usual: number }) {
+  const calm = stock.level === "No warning signs found";
   return (
     <>
-      {stock.higher === undefined ? (
-        <p className="lead">{stock.message}</p>
-      ) : (
-        <p className="lead">
-          Ten trading days later, {outOf100(stock.higher)} of 100 stocks like it were higher than when they
-          started.
-        </p>
-      )}
-      {stock.level === "No warning signs found" && (
-        <p className="lead">
-          This does not mean the stock is safe. It only means its recent price and volume look ordinary
+      <p>
+        <strong>{calm ? "That is not a green light." : `${stock.level}.`}</strong>{" "}
+        {stock.fell === undefined
+          ? stock.message
+          : calm
+            ? `${outOf100(stock.fell)} of 100 stocks like it still fell sharply, against ${outOf100(usual)} for penny stocks overall.`
+            : `For penny stocks overall it is ${outOf100(usual)} of 100.`}
+        {stock.higher !== undefined &&
+          ` Ten trading days later, ${outOf100(stock.higher)} of 100 were higher than when they started.`}
+      </p>
+      {stock.similar_filing && <p>That counts only stocks that also had a filing like this one's.</p>}
+      {calm && (
+        <p>
+          It only means the recent price and volume look ordinary
           {stock.cik !== undefined
-            ? ", and it has no recent filing of the two kinds this check looks for"
+            ? ", and there is no recent filing of the two kinds this check looks for"
             : ""}
           .
         </p>
       )}
     </>
   );
+}
+
+/** What gets written on the chart: the part a promoter would show, and what the top would have cost. */
+function notesFor(stock: Stock | undefined, points: { i: number; close: number }[]): Note[] {
+  const last = points.at(-1);
+  if (!last) return [];
+  const pitch = stock?.signs.find((sign) => sign.pitch);
+  const top = points.reduce((a, b) => (b.close > a.close ? b : a));
+  const kept = Math.round((500 * last.close) / top.close);
+  return [
+    ...(pitch ? [{ at: last.i, text: `“${pitch.text}” is this bit`, ring: true }] : []),
+    ...(kept <= 300 ? [{ at: top.i, text: `$500 here is ${kept ? `$${kept}` : "under $1"} now` }] : []),
+  ];
 }
 
 export function Result({
@@ -124,16 +109,16 @@ export function Result({
   heading: Ref<HTMLHeadingElement>;
   choose: (ticker: string) => void;
 }) {
-  const label = useId();
+  const [at, setAt] = useState<number>();
   if (found.kind === "matches" || found.kind === "unknown")
     return (
-      <section className="result" aria-labelledby={label}>
-        <h2 id={label} ref={heading} tabIndex={-1}>
+      <section className="plain">
+        <h1 ref={heading} tabIndex={-1}>
           No ticker called “{found.typed}”
-        </h2>
+        </h1>
         {found.kind === "matches" ? (
           <>
-            <p className="lead">Did you mean one of these?</p>
+            <p>Did you mean one of these?</p>
             <ul className="matches">
               {found.matches.map(({ ticker, company }) => (
                 <li key={ticker}>
@@ -145,7 +130,7 @@ export function Result({
             </ul>
           </>
         ) : (
-          <p className="lead">
+          <p>
             It is not in the lists of ordinary shares on U.S. exchanges, so check the spelling. It may also be
             a fund, which this check does not cover. If someone told you to buy it, be extra careful: it may
             trade over the counter, where many pump-and-dump schemes happen.
@@ -155,70 +140,88 @@ export function Result({
     );
 
   const stock = found.kind === "stock" ? found.stock : undefined;
-  const notes = new Set(stock?.signs.flatMap((sign) => sign.note ?? []));
-  const closes = prices?.closes[found.ticker];
+  const company = found.kind === "stock" ? found.stock.company : found.company;
   const checked = stock?.state === "checked";
-  const chart = prices && closes;
+  const closes = (Object.hasOwn(prices?.closes ?? {}, found.ticker) && prices?.closes[found.ticker]) || [];
+  const points = closes.flatMap((close, i) => (close === null ? [] : [{ i, close }]));
+  const last = points.at(-1);
+  const drawn = points.length > 1;
+  const say = (i: number) => `${dollars(closes[i] ?? 0)} at the close on ${day(prices?.sessions[i] ?? "")}`;
+  const signs = stock?.signs ?? [];
+  const pitch = signs.filter((sign) => sign.pitch);
+  const rest = signs.filter((sign) => !sign.pitch);
+
+  const words = (
+    <>
+      <h1 ref={heading} tabIndex={-1}>
+        {headline(found.ticker, stock)}
+      </h1>
+      {company && <p className="company">{company}</p>}
+      {found.kind === "other" && (
+        <p>
+          {found.ticker} {found.reason}
+        </p>
+      )}
+      {stock && (checked ? <Meaning stock={stock} usual={ratings.usual} /> : <p>{stock.message}</p>)}
+    </>
+  );
   return (
-    <section className="result" aria-labelledby={label}>
-      <div className="summary" key={found.ticker}>
-        <div className="says">
-          <h2 id={label} ref={heading} tabIndex={-1}>
-            {found.ticker} <span>{stock ? stock.company : found.kind === "other" && found.company}</span>
-          </h2>
-          {checked && <Verdict level={stock.level ?? "Some warning signs"} />}
-        </div>
-        {checked && <Compare ticker={found.ticker} stock={stock} usual={ratings.usual} />}
-        <div className="means">
-          {found.kind === "other" && (
-            <p className="lead">
-              {found.ticker} {found.reason}
+    <section className={drawn ? "result" : "result plain"}>
+      {drawn ? (
+        <>
+          <Line
+            key={found.ticker}
+            values={closes}
+            end={0.94}
+            notes={notesFor(stock, points)}
+            reader={{
+              label: `Closing price of ${found.ticker}. Use the arrow keys to move through the days.`,
+              say,
+              at,
+              move: setAt,
+            }}
+          >
+            {words}
+          </Line>
+          <div className="caption">
+            <p className="readout">
+              {at !== undefined || !last
+                ? say(at ?? 0)
+                : `Three months of closing prices. Last: ${say(last.i)}.`}
             </p>
-          )}
-          {stock && (checked ? <Meaning stock={stock} /> : <p className="lead">{stock.message}</p>)}
-          {stock && <When stock={stock} filings={ratings.filings_through} />}
-        </div>
-      </div>
-      <div className="evidence">
-        {stock && (checked || stock.signs.length > 0) && (
-          <div>
-            <h3>What stands out</h3>
-            {stock.signs.length ? (
-              <ul className={checked ? "signs" : "plain"}>
-                {stock.signs.map((sign) => (
-                  <SignRow key={sign.text} sign={sign} rated={checked} />
-                ))}
-              </ul>
-            ) : (
+            {stock?.merged && (
               <p>
-                No single sign stands out.
-                {stock.level === "Raised risk" ||
-                stock.level === "High risk" ||
-                stock.level === "Very high risk"
-                  ? " The rating comes from the mix of its price and volume."
-                  : ""}
+                Older prices are adjusted for a reverse split, when shares were merged together. People paid
+                less than this at the time.
               </p>
             )}
-            {checked &&
-              [...notes].map((note) => (
-                <p className="note" key={note}>
-                  <strong>About the filing:</strong> {note}
-                </p>
-              ))}
           </div>
+        </>
+      ) : (
+        words
+      )}
+      <div className="evidence">
+        <Signs title="What they'll tell you" signs={pitch} rated={checked} />
+        <Signs
+          title={pitch.length ? "What they'll leave out" : "What stands out"}
+          signs={rest}
+          rated={checked}
+        />
+        {checked && !signs.length && (
+          <p>
+            No single sign stands out.
+            {["Raised risk", "High risk", "Very high risk"].includes(stock.level ?? "")
+              ? " The rating comes from the mix of its price and volume."
+              : ""}
+          </p>
         )}
-        {chart && (
-          <div>
-            <h3>Price over the last three months</h3>
-            <PriceChart
-              key={found.ticker}
-              ticker={found.ticker}
-              sessions={prices.sessions}
-              closes={closes}
-              merged={stock?.merged}
-            />
-          </div>
-        )}
+        {checked &&
+          [...new Set(signs.flatMap((sign) => sign.note ?? []))].map((note) => (
+            <p key={note}>
+              <strong>About the filing:</strong> {note}
+            </p>
+          ))}
+        {stock && <When stock={stock} filings={ratings.filings_through} />}
       </div>
     </section>
   );

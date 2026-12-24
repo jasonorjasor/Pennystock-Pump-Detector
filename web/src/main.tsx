@@ -1,4 +1,5 @@
-import "@fontsource-variable/archivo/standard.css";
+import "@fontsource-variable/overpass/wght.css";
+import "@fontsource-variable/shantell-sans/wght.css";
 import "./style.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";

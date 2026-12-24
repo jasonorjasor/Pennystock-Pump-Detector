@@ -88,7 +88,11 @@ Posts are deduplicated by source, source post ID, and query scope. Conflicting c
 
 ## Stock check page
 
-`runs/ratings/ratings.json` holds one entry per stock: its state, level, warning signs, and the past rates behind them. `runs/ratings/prices.json` holds the last 65 closes for the chart. They are separate because ratings may be shared, but Yahoo's prices may not. `web/demo/` has the same two files for made-up companies, and a test keeps their fields the same. The page's types are in `web/src/data.ts`.
+`runs/ratings/ratings.json` holds one entry per stock: its state, level, warning signs, and the past rates behind them. `runs/ratings/prices.json` holds the last 65 closes for the chart. `runs/ratings/trades.json` holds the pretend trades for the game: each stock's closes around the day it had doubled, with that day as 1. They are separate because ratings may be shared, but Yahoo's prices may not. `web/demo/` has the same three files for made-up companies, and a test keeps their fields the same. The page's types are in `web/src/data.ts`.
+
+The first two files are rewritten every trading day. `trades.json` changes only when the past rates are rebuilt with `observatory.py lab reference`, and the page works without it, but has no game.
+
+`doubling` is the line on the first screen: the middle stock's price on each day around a doubling (`path`), how many stocks it covers, and how often they were lower after `hold` sessions. `pitch` marks the signs a promoter would show you, such as a big rise.
 
 `cik` is the company's number at the SEC. A stock without one had no filings checked. `similar_filing` means `fell` and `higher` count only past days that also had such a filing. `filings_through` is the last date covered, or `null` when filings were not used.
 

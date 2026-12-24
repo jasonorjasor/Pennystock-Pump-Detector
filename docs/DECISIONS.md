@@ -243,13 +243,13 @@ The hand-written score loses to plain volatility. The best model beats volatilit
 
 ### 28. A React page with no server behind it
 
-**Choice.** The stock check is a React and TypeScript page. Python rates every stock once a day and saves two files, which the page reads.
+**Choice.** The stock check is a React and TypeScript page. Python rates every stock once a day and saves the results as files, which the page reads.
 
 **Why not Streamlit.** The first version used it, and it worked. But it took about 8 seconds to open and 2 to 3 for each lookup, and it allowed little control over the design. It is a good tool for a private dashboard, which is where it is still used. This page is for people who have never heard of the project.
 
 **Why no server.** The rating uses finished trading days only, so it does not change until the next close. A server such as FastAPI would work out the same answer again for every visitor, and depend on Yahoo each time. Saved files are instant, and cannot fail when Yahoo does.
 
-**Why dots.** "68 of 100" drawn as 100 dots shows how likely something is without asking anyone to interpret a score. Green is never used, because finding no warning signs is not good news.
+**Why counts.** "68 of 100" says how likely something is without asking anyone to interpret a score. A rating is never green, because finding no warning signs is not good news.
 
 **Weak spot.** It is a second language to maintain. A stock missing from the daily list gets an explanation instead of a rating.
 
@@ -306,7 +306,9 @@ The test uses only days when the price shows no warning sign, because that is wh
 
 ### 32. Make the numbers look like pennies
 
-**Choice.** The page shows 100 similar stocks as 100 pennies in a collector's folder. Every stock that fell sharply leaves an empty slot. The background is pink because penny stock prices were once printed on pink paper, known as the "pink sheets".
+*Replaced the next day by decision 33.*
+
+**Choice.** The page showed 100 similar stocks as 100 pennies in a collector's folder. Every stock that fell sharply leaves an empty slot. The background is pink because penny stock prices were once printed on pink paper, known as the "pink sheets".
 
 **Why.** The page used to show plain dots. Pennies carry the same count but also say what is at stake, and an empty slot reads as a loss without any explanation. The first screen now opens with the finding that matters most to someone chasing a jump: 71 of 100 stocks that had just doubled soon fell sharply.
 
@@ -315,6 +317,24 @@ The test uses only days when the price shows no warning sign, because that is wh
 **Where the advice came from.** Public design guides on GitHub, mainly `taste-skill` and Anthropic's `frontend-design`. They were read, not installed: one of them runs its own script after every step. No code was copied from them.
 
 **A bug this found.** Looking at real stocks showed chart labels cut off above $1,000. Prices that high are usually not real: a reverse split, when shares are merged, raises every older price on the chart. Labels now fit any price, and the chart says when its older prices were adjusted.
+
+### 33. Say one thing, and mean it
+
+**Choice.** The page now opens with "You are not early." across one thick line: the usual path of 222 penny stocks that doubled in six days. Handwritten notes mark where people hear about a stock and what came next. Below it is a game with pretend money. You buy real past doublings for $500 each, see what each did in two weeks, and are offered a chance to win it back.
+
+**Why the pennies went.** They were a theme, not a point of view. The page was decorated to look like penny stocks, but it could have been about anything. The thing worth saying is that a stock you hear about because it doubled has already made its move. Everything on the page now serves that sentence.
+
+**Why a game.** Reading that 75 of 100 were lower does not feel like anything. Losing pretend money, then seeing a button that says "Win it back", is closer to how the trap works. Walking away is always offered. Sometimes a buy wins, and the page shows that too, because those wins are what people tell their friends about.
+
+**Why it looks like a road sign.** Black on yellow already means "careful" to everyone. The lettering is Overpass, which is based on the letters on U.S. highway signs. The page stays yellow whatever the rating, so a calm result cannot pass for a green light. Only the game is green.
+
+**What is measured and what is our view.** The line, the counts and the trades are measured. That you hear about a stock at the top is our view, and the page says so. Lining up every stock on the day it had doubled also makes the peak look sharper than any one stock's. The fall after it is the finding.
+
+**What the game assumes.** It buys at the close on the day a stock had doubled and sells ten trading days later, with no fees. Nobody can be sure of that price. Buying at the next morning's open instead gave nearly the same answer: 72 of 100 were lower.
+
+**Two mistakes caught on the way.** An early sketch took prices from a table that skips days when a stock is above $5, which bent some of the lines. The code now uses full price histories, and stops if they disagree with the tested results. The same sketch also began with a flat line that was made up to look tidy. It now shows the 30 real days before.
+
+**Weak spot.** The game needs single stocks' prices from Yahoo, which may not be shared. The public demo uses made-up trades, and without the file the page has no game.
 
 ## Hard questions
 

@@ -1,4 +1,4 @@
-/** The two files `observatory.py` saves after each close, and how a typed name is matched to them. */
+/** The files `observatory.py` saves, and how a typed name is matched to them. */
 
 export interface Sign {
   text: string;
@@ -10,6 +10,8 @@ export interface Sign {
   against?: string;
   /** What the sign does and does not mean. */
   note?: string;
+  /** A rise, which is what someone selling the stock would show you. */
+  pitch?: boolean;
 }
 
 export interface Stock {
@@ -30,13 +32,30 @@ export interface Stock {
   signs: Sign[];
 }
 
+/** What followed on the first day each stock had doubled in six sessions. */
+export interface Doubling {
+  stocks: number;
+  /** Stocks with a price on the day that has the fewest. */
+  fewest: number;
+  /** Days of `path` before the doubling, whose own value is 1. */
+  before: number;
+  /** Trading days a pretend trade lasts. */
+  hold: number;
+  path: number[];
+  /** Share that was lower after `hold` days. */
+  lower: number;
+  buys: number;
+  /** Share of runs of `buys` random trades that lost money. */
+  runs_lost: number;
+}
+
 export interface Ratings {
   /** Set only in `web/demo`, whose companies are made up. */
   demo?: boolean;
   session: string;
   usual: number;
   rated: number;
-  doubled: number;
+  doubling: Doubling;
   past: { days: number; stocks: number; first: string; last: string };
   riskiest: string[];
   /** Last date of the SEC filings used, or null when none were. */
@@ -52,6 +71,20 @@ export interface Prices {
   closes: Record<string, (number | null)[]>;
 }
 
+export interface Trade {
+  ticker: string;
+  /** The day it had doubled, and was bought. */
+  session: string;
+  /** Closes with that day as 1. The last one is the sale. */
+  path: (number | null)[];
+}
+
+/** Single stocks' prices, so this file stays on the computer that made it. */
+export interface Trades {
+  before: number;
+  trades: Trade[];
+}
+
 export interface Match {
   ticker: string;
   company: string;
@@ -63,7 +96,7 @@ export type Found =
   | { kind: "matches"; typed: string; matches: Match[] }
   | { kind: "unknown"; typed: string };
 
-export async function load<T>(name: "ratings" | "prices"): Promise<T> {
+export async function load<T>(name: "ratings" | "prices" | "trades"): Promise<T> {
   const response = await fetch(`data/${name}.json`);
   if (!response.ok) throw new Error(`${name}: ${response.status}`);
   return response.json();

@@ -13,7 +13,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "source"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from pennystock import check, cli, page
+from pennystock import check, cli, doubling, page
 from pennystock.lab import backup, events, forward, market
 from test_forward import CUT, DAY, close_of
 from test_lab import SESSIONS, history
@@ -114,6 +114,21 @@ class PageTests(unittest.TestCase):
             self.assertLessEqual(set(stock), allowed)
             self.assertEqual(len(demo[1]["closes"][ticker]), len(demo[1]["sessions"]))
         self.assertNotIn("safe", json.dumps(demo).lower())
+        self.assertEqual(demo[0]["doubling"], check.reference()["doubling"])
+        pretend = json.loads((page.DEMO / "trades.json").read_text(encoding="utf-8"))
+        for trade in pretend["trades"]:
+            self.assertRegex(trade["ticker"], "^MADE[A-Z]$")  # Longer than any real ticker.
+            self.assertEqual((trade["path"][pretend["before"]], len(trade["path"])), (1, pretend["before"] + doubling.HOLD + 1))
+
+    def test_only_a_rise_is_marked_as_the_part_a_promoter_shows(self):
+        bars = self.long.copy()
+        jumped = bars.ticker.isin(["T05", "T06"]) & (bars.date == SESSIONS[DAY])
+        bars.loc[jumped, ["High", "Close"]] *= 1.6
+        ratings, _ = self.save("pitch", bars=bars)
+        signs = [s for stock in ratings["stocks"].values() for s in stock["signs"]]
+        self.assertTrue(any(s.get("pitch") for s in signs))
+        for sign in signs:
+            self.assertEqual(sign.get("pitch", False), sign["text"].startswith(("Already up", "Jumped")), sign["text"])
 
     def test_the_daily_run_feeds_the_page_without_touching_the_live_test(self):
         workspace, folder = self.root / "daily", self.root / "daily_page"
@@ -151,7 +166,7 @@ class PageTests(unittest.TestCase):
             status = cli._log_model_picks(workspace)
         self.assertEqual((status["state"], "disk full" in status["page"]), ("logged", True))
 
-    def test_the_server_gives_out_the_page_and_its_two_files_only(self):
+    def test_the_server_gives_out_the_page_and_its_own_files_only(self):
         self.save("served")
         (self.root / "served" / "private.json").write_text("{}")
         site = self.root / "site"
@@ -164,6 +179,10 @@ class PageTests(unittest.TestCase):
             self.assertEqual(urlopen(f"{base}/?stock=T01").read(), b"<p>page</p>")
             self.assertEqual(urlopen(f"{base}/app.js").headers["Content-Type"], "text/javascript")
             self.assertEqual(json.load(urlopen(f"{base}/data/ratings.json"))["session"], str(SESSIONS[DAY].date()))
+            with self.assertRaises(HTTPError):  # Missing until `lab reference` has run, and the page copes.
+                urlopen(f"{base}/data/trades.json")
+            (self.root / "served" / "trades.json").write_text("[]")
+            self.assertEqual(json.load(urlopen(f"{base}/data/trades.json")), [])
             for wrong in ("/data/private.json", "/data/../served/private.json", "/data/%2e%2e/frozen/registration.json"):
                 with self.assertRaises(HTTPError):
                     urlopen(base + wrong)

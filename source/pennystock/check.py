@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from . import sec
+from . import doubling, sec
 from .calendar import completed_session, sessions_between
 from .lab import MARKET_DIR, events, forward, market
 from .pipeline import validate_ticker
@@ -45,6 +45,8 @@ SIGNS = {
     "price": (lambda r: -r.price, [-.5], lambda v: f"Costs 50 cents a share or less (${-v:.2f})"),
 }
 
+PITCH = {"run_up", "jump"}  # The signs a promoter would show off.
+
 # Filings with the SEC, tested in `lab/filings.py`. The risk hardly fades with age, hence the note.
 FILED = {
     "registered": "Filed to put more shares up for sale ({})",
@@ -64,7 +66,7 @@ def _rate(rows):
             "higher": round(float(rows.return_10d.gt(0).mean()), 4)}
 
 
-def build_reference(folder=MARKET_DIR, workspace=DEFAULT_WORKSPACE, path=REFERENCE):
+def build_reference(folder=MARKET_DIR, workspace=DEFAULT_WORKSPACE, path=REFERENCE, trades=doubling.TRADES):
     """Count what followed each sign and each model estimate, on days the model had not seen."""
     from .discovery import read_registry
     panel = pd.read_parquet(Path(folder) / "panel.parquet")
@@ -80,6 +82,7 @@ def build_reference(folder=MARKET_DIR, workspace=DEFAULT_WORKSPACE, path=REFEREN
     flagged = listed.listing_deficiency.astype(bool)
     result["listing"] = _rate(listed[flagged]) | {"others_fell": _rate(listed[~flagged])["fell"], "first": str(listed.session.min().date())}
     result["filings"] = _filing_rates(days, folder) if (Path(folder) / "filings").exists() else reference()["filings"]
+    result["doubling"] = doubling.build(days, _run_up(days), folder, trades)
     save_json(path, result)
     return {"state": "complete", "days": len(days), "path": str(path)}
 

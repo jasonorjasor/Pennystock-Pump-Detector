@@ -1,17 +1,30 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import demoPrices from "../demo/prices.json";
 import demo from "../demo/ratings.json";
+import demoTrades from "../demo/trades.json";
 import { App } from "./App";
-import { find, outOf100, type Prices, type Ratings, suggest } from "./data";
-import { PriceChart } from "./PriceChart";
+import { find, outOf100, type Prices, type Ratings, suggest, type Trades } from "./data";
 
 const ratings: Ratings = {
   session: "2026-12-22",
   usual: 0.2056,
   rated: 3,
-  doubled: 0.7116,
+  doubling: {
+    stocks: 222,
+    fewest: 208,
+    before: 8,
+    hold: 10,
+    // Half price, doubled on day 8, then down a quarter ten days later.
+    path: [
+      0.52, 0.5, 0.49, 0.48, 0.47, 0.46, 0.6, 0.8, 1, 0.95, 0.9, 0.88, 0.86, 0.84, 0.82, 0.8, 0.78, 0.76,
+      0.75, 0.7,
+    ],
+    lower: 0.7477,
+    buys: 5,
+    runs_lost: 0.829,
+  },
   past: { days: 272034, stocks: 1954, first: "2025-07-01", last: "2026-12-08" },
   riskiest: ["PUMP"],
   filings_through: "2026-12-21",
@@ -26,7 +39,7 @@ const ratings: Ratings = {
       fell: 0.68,
       higher: 0.24,
       signs: [
-        { text: "Already up 120% in six trading days", fell: 0.7116, usual: 0.2056 },
+        { text: "Already up 120% in six trading days", fell: 0.7116, usual: 0.2056, pitch: true },
         {
           text: "The exchange lists it as not meeting its rules",
           fell: 0.4967,
@@ -87,8 +100,14 @@ const ratings: Ratings = {
 };
 const prices: Prices = {
   sessions: ["2026-11-30", "2026-12-01", "2026-12-22"],
-  closes: { PUMP: [1, null, 2.2], CALM: [3, 3, 3] },
+  closes: { PUMP: [1, null, 2.2], CALM: [3, 3, 3], FILER: [4, 2, 1] },
 };
+const trade = (ticker: string, last: number) => ({
+  ticker,
+  session: "2026-03-11",
+  path: [null, 0.4, 0.5, 1, 0.9, last],
+});
+const trades: Trades = { before: 3, trades: [trade("AAA", 0.6), trade("BBB", 0.6)] };
 
 const answer = (files: Record<string, unknown>) =>
   vi.stubGlobal("fetch", async (address: string) => {
@@ -98,7 +117,8 @@ const answer = (files: Record<string, unknown>) =>
 
 beforeEach(() => {
   window.history.replaceState(null, "", "/");
-  answer({ "data/ratings.json": ratings, "data/prices.json": prices });
+  answer({ "data/ratings.json": ratings, "data/prices.json": prices, "data/trades.json": trades });
+  vi.stubGlobal("scrollTo", () => undefined);
 });
 afterEach(() => {
   cleanup();
@@ -107,51 +127,118 @@ afterEach(() => {
 
 async function search(typed: string) {
   render(<App />);
-  await screen.findByText("Highest risk at the last close");
-  await userEvent.type(screen.getByLabelText("Ticker or company name"), `${typed}{Enter}`);
+  await screen.findByText(/Riskiest at the last close/);
+  await userEvent.type(screen.getByLabelText("What did they tell you to buy?"), `${typed}{Enter}`);
 }
 
 test("a risky stock shows its rating, the comparison and each sign's own record", async () => {
   await search("$pump");
-  const heading = await screen.findByRole("heading", { name: "PUMP Pump Labs, Inc." });
+  const heading = await screen.findByRole("heading", {
+    level: 1,
+    name: "68 of 100 stocks like PUMP soon fell sharply.",
+  });
   expect(document.activeElement).toBe(heading);
   expect(window.location.search).toBe("?stock=PUMP");
   expect(document.title).toBe("PUMP: Very high risk");
-  screen.getByText("68 of 100");
-  screen.getByText("21 of 100");
-  screen.getByText(/71 of 100 fell sharply after this, against 21 for penny stocks overall/);
-  screen.getByText(/50 of 100 fell sharply after this, against 29 for other stocks in the same months/);
+  expect(document.querySelector(".company")?.textContent).toBe("Pump Labs, Inc.");
+  screen.getByText("Very high risk.");
+  screen.getByText(
+    /For penny stocks overall it is 21 of 100\. Ten trading days later, 24 of 100 were higher/,
+  );
   screen.getByText(/through Tuesday, December 22\. Later prices were missing or incomplete \(December 23\)/);
-  const folders = [...document.querySelectorAll(".leaf")].map((leaf) => [
-    leaf.querySelectorAll(".held").length,
-    leaf.querySelectorAll(".fell").length,
-    leaf.querySelectorAll(".drop").length,
-  ]);
-  expect(folders).toEqual([
-    [32, 68, 68],
-    [79, 21, 21],
-  ]);
+  // The rise is what a promoter would show, so it is kept apart from what they would not mention.
+  const told = screen.getByRole("heading", { name: "What they'll tell you" }).parentElement as HTMLElement;
+  within(told).getByRole("heading", { name: "Already up 120% in six trading days" });
+  expect(told.textContent).toContain("71 of 100 fell sharply after this. The usual is 21.");
+  const left = screen.getByRole("heading", { name: "What they'll leave out" }).parentElement as HTMLElement;
+  expect(within(left).getAllByRole("listitem")).toHaveLength(1);
+  expect(left.textContent).toContain(
+    "50 of 100 fell sharply after this, against 29 for other stocks in the same months.",
+  );
 });
 
 test("the first screen shows what followed a doubling, and makes way for a stock", async () => {
   render(<App />);
-  const doubled = await screen.findByText(/penny stocks that had just doubled in six days soon fell sharply/);
-  within(doubled).getByText("71 of 100");
-  expect(document.querySelectorAll(".leaf .fell")).toHaveLength(71);
-  expect(document.querySelectorAll(".leaf .held")).toHaveLength(29);
-  expect(screen.queryByRole("link", { name: "Check a penny stock before you buy" })).toBeNull();
+  screen.getByRole("heading", { level: 1, name: "You are not early." });
+  await screen.findByText(/usual path of 222 real penny stocks that doubled in six days/);
+  const notes = [...document.querySelectorAll(".home .note text")].map((note) =>
+    [...note.querySelectorAll("tspan")].map((line) => line.textContent).join(" "),
+  );
+  expect(notes).toEqual(["you hear about it here", "two weeks later, down 25%", "nobody texts you here"]);
+  screen.getByText(/ten trading days later, 75 of 100 were lower/);
   await userEvent.click(screen.getByRole("button", { name: "PUMP" }));
-  await screen.findByText("68 of 100");
-  expect(screen.queryByText(/had just doubled in six days soon/)).toBeNull();
-  const home = screen.getByRole("link", { name: "Check a penny stock before you buy" });
-  expect(home.getAttribute("href")).toBe("./");
+  await screen.findByText(/68 of 100 stocks like PUMP/);
+  expect(screen.queryByText(/usual path of 222/)).toBeNull();
+  expect(screen.queryByText("Your trades")).toBeNull();
+  expect(screen.getByRole("link", { name: "You are not early" }).getAttribute("href")).toBe("./");
+});
+
+test("pretend trades add up, and walking away ends them", async () => {
+  render(<App />);
+  await userEvent.click(await screen.findByRole("button", { name: "Buy $500" }));
+  const game = document.querySelector(".game") as HTMLElement;
+  expect(game.querySelector("h2")?.textContent).toBe("−$200");
+  within(game).getByText(/doubled in March 2026\. Two weeks later your \$500 was \$300\./);
+  within(game).getByText("$500 in, $300 left");
+  expect(screen.getByRole("status").textContent).toMatch(
+    /^(AAA|BBB) went down 40%\. \$500 in, \$300 left\.$/,
+  );
+  expect(game.querySelectorAll(".after")).toHaveLength(1);
+  // The stocks go round again when they run out.
+  for (let i = 0; i < 4; i++) await userEvent.click(screen.getByRole("button", { name: "Win it back" }));
+  expect(game.querySelector("h2")?.textContent).toBe("−$1,000");
+  within(game).getByText(/After 5 buys, 83 of 100 runs had lost money/);
+  await userEvent.click(screen.getByRole("button", { name: "Walk away" }));
+  within(game).getByText("You stopped with $1,500 of your $2,500. Not pressing the button was free.");
+  await userEvent.click(screen.getByRole("button", { name: "Check a real one" }));
+  expect(document.activeElement).toBe(screen.getByLabelText("What did they tell you to buy?"));
+  await userEvent.click(screen.getByRole("button", { name: "Start again" }));
+  within(game).getByText(/This one just doubled\. Buy it\?/);
+  expect(game.querySelectorAll("li, .after")).toHaveLength(0);
+});
+
+test("a winning trade is shown as one, and never as advice", async () => {
+  answer({ "data/ratings.json": ratings, "data/trades.json": { before: 3, trades: [trade("WIN", 1.7)] } });
+  render(<App />);
+  await userEvent.click(await screen.findByRole("button", { name: "Buy $500" }));
+  const game = document.querySelector(".game") as HTMLElement;
+  expect(game.querySelector("h2")?.textContent).toBe("+$350");
+  within(game).getByText(/the one you'd tell your friends about/);
+  screen.getByRole("button", { name: "Buy another" });
+  expect(within(game).getByRole("listitem").textContent).toContain("March 2026, up 70%");
+});
+
+test("without the trades, which stay on one computer, the page simply has no game", async () => {
+  answer({ "data/ratings.json": ratings });
+  render(<App />);
+  await screen.findByText(/usual path of 222/);
+  expect(document.querySelector(".game")).toBeNull();
+  screen.getByRole("heading", { name: "Send this back to whoever told you" });
+});
+
+test("the questions can be copied, and a refusal is not called a success", async () => {
+  const write = vi.fn().mockRejectedValueOnce(new Error("blocked")).mockResolvedValueOnce(undefined);
+  vi.stubGlobal("navigator", { clipboard: { writeText: write } });
+  render(<App />);
+  const button = screen.getByRole("button", { name: "Copy the questions" });
+  fireEvent.click(button);
+  await waitFor(() => expect(write).toHaveBeenCalledTimes(1));
+  expect(button.textContent).toBe("Copy the questions");
+  fireEvent.click(button);
+  await screen.findByRole("button", { name: "Copied" });
+  expect(write.mock.calls[1]?.[0]).toContain("Are you selling while I'm buying?");
 });
 
 test("a filing is counted, dated, explained once and linked", async () => {
   await search("FILER");
-  await screen.findByText(/stocks that looked like FILER and had a filing like this fell sharply/);
+  await screen.findByText(/That counts only stocks that also had a filing like this one's/);
+  screen.getByRole("heading", { name: "What stands out" });
   expect(
-    screen.getAllByText(/30 of 100 .* against 13 for other stocks whose price looked calm/),
+    document
+      .querySelector(".signs")
+      ?.textContent?.match(
+        /30 of 100 fell sharply after this, against 13 for other stocks whose price looked calm/g,
+      ),
   ).toHaveLength(2);
   expect(screen.getAllByText(/not a fall about to happen/)).toHaveLength(1);
   screen.getByText(/Uses SEC filings through Monday, December 21\./);
@@ -166,32 +253,32 @@ test("filings that were not checked are never passed over in silence", async () 
   expect(screen.queryByText(/no recent filing/)).toBeNull();
 });
 
-test("the chart can be read with the keyboard and skips missing days", async () => {
+test("the line can be read with the keyboard and skips missing days", async () => {
   await search("PUMP");
   const chart = await screen.findByRole("slider");
-  expect(chart.getAttribute("aria-valuetext")).toBe("$2.20 on Tuesday, December 22");
+  expect(chart.getAttribute("aria-valuetext")).toBe("$2.20 at the close on Tuesday, December 22");
+  screen.getByText("Three months of closing prices. Last: $2.20 at the close on Tuesday, December 22.");
   chart.focus();
   await userEvent.keyboard("{ArrowLeft}{ArrowLeft}{ArrowLeft}");
-  expect(chart.getAttribute("aria-valuetext")).toBe("$1.00 on Monday, November 30");
+  expect(chart.getAttribute("aria-valuetext")).toBe("$1.00 at the close on Monday, November 30");
+  screen.getByText("$1.00 at the close on Monday, November 30");
 });
 
-test("price labels always fit and are never rounded", () => {
-  const shown = (highest: number) => {
-    const { container } = render(
-      <PriceChart ticker="X" sessions={["2026-12-21", "2026-12-22"]} closes={[highest, highest / 2]} />,
-    );
-    // The month name is centred; the prices end where the plot begins.
-    const found = [...container.querySelectorAll("text[text-anchor=end]")];
-    for (const label of found)
-      expect(Number(label.getAttribute("x"))).toBeGreaterThanOrEqual((label.textContent ?? "").length * 8);
-    cleanup();
-    return found.map((label) => label.textContent);
-  };
-  expect(shown(889794)).toEqual(["$0", "$250,000", "$500,000", "$750,000", "$1,000,000"]);
-  expect(shown(1888)).toEqual(["$0", "$500", "$1,000", "$1,500", "$2,000"]);
-  expect(shown(4.6)).toEqual(["$0", "$2.50", "$5.00"]);
-  expect(shown(0.069)).toEqual(["$0", "$0.025", "$0.050", "$0.075"]);
-  expect(shown(0.0081)).toEqual(["$0", "$0.0025", "$0.0050", "$0.0075", "$0.0100"]);
+test("the pen says what the top would have cost, and marks the part a promoter shows", async () => {
+  const pen = () => [...document.querySelectorAll(".result tspan")].map((line) => line.textContent).join(" ");
+  await search("FILER");
+  await screen.findByRole("slider");
+  expect(pen()).toBe("$500 here is $125 now");
+  cleanup();
+  window.history.replaceState(null, "", "/");
+  await search("PUMP");
+  await screen.findByRole("slider");
+  expect(pen()).toBe("“Already up 120% in six trading days” is this bit");
+  cleanup();
+  window.history.replaceState(null, "", "/");
+  await search("CALM");
+  await screen.findByRole("slider");
+  expect(pen()).toBe("");
 });
 
 test("a chart with merged shares says its older prices were adjusted", async () => {
@@ -211,22 +298,24 @@ test("a chart with merged shares says its older prices were adjusted", async () 
 
 test("finding nothing is never presented as safe", async () => {
   await search("CALM");
-  await screen.findByText("No warning signs found");
-  screen.getByText(/does not mean the stock is safe/);
-  expect(document.querySelector(".verdict")?.className).toContain("neutral");
+  await screen.findByRole("heading", { level: 1, name: "Nothing stands out about CALM." });
+  screen.getByText("That is not a green light.");
+  screen.getByText(/7 of 100 stocks like it still fell sharply, against 21 for penny stocks overall/);
+  screen.getByText(/only means the recent price and volume look ordinary/);
 });
 
 test("without the model, the sentence about the strongest sign stands alone", async () => {
   await search("BARE");
-  await screen.findByText(/strongest sign was followed/);
-  expect(document.querySelectorAll(".leaf")).toHaveLength(0);
+  await screen.findByRole("heading", { level: 1, name: "BARE is high risk." });
+  screen.getByText(/strongest sign was followed/);
 });
 
 test("stocks outside the tested range get facts but no rating", async () => {
   await search("THIN");
-  await screen.findByText(/trades less than \$250,000/);
+  await screen.findByRole("heading", { level: 1, name: "We can't rate THIN." });
+  screen.getByText(/trades less than \$250,000/);
   screen.getByText("Jumped 60% in one day");
-  expect(document.querySelector(".verdict")).toBeNull();
+  expect(screen.queryByText(/risk\./)).toBeNull();
   expect(screen.queryByText(/fell sharply after this/)).toBeNull();
   cleanup();
   window.history.replaceState(null, "", "/?stock=aapl");
@@ -238,8 +327,9 @@ test("a company name leads to its ticker, and an unknown one to a warning", asyn
   await search("calm water");
   const list = (await screen.findByText("Did you mean one of these?")).nextElementSibling as HTMLElement;
   await userEvent.click(within(list).getByRole("button", { name: /CALM/ }));
-  await screen.findByText("No warning signs found");
+  await screen.findByText("That is not a green light.");
   cleanup();
+  window.history.replaceState(null, "", "/");
   await search("ZZZZ");
   await screen.findByText(/over the counter, where many pump-and-dump schemes happen/);
 });
@@ -247,13 +337,13 @@ test("a company name leads to its ticker, and an unknown one to a warning", asyn
 test("the back button returns to the stock before", async () => {
   await search("PUMP");
   await userEvent.click(screen.getByRole("button", { name: "PUMP" }));
-  const box = screen.getByLabelText("Ticker or company name");
+  const box = screen.getByLabelText("Check another");
   await userEvent.clear(box);
   await userEvent.type(box, "CALM{Enter}");
-  await screen.findByRole("heading", { name: /^CALM/ });
+  await screen.findByRole("heading", { level: 1, name: /CALM/ });
   window.history.replaceState(null, "", "/?stock=PUMP");
   window.dispatchEvent(new PopStateEvent("popstate"));
-  await screen.findByRole("heading", { name: /^PUMP/ });
+  await screen.findByRole("heading", { level: 1, name: /PUMP/ });
 });
 
 test("problems are said plainly: no ratings, and no chart", async () => {
@@ -263,15 +353,18 @@ test("problems are said plainly: no ratings, and no chart", async () => {
   cleanup();
   answer({ "data/ratings.json": ratings });
   await search("PUMP");
-  await screen.findByText("Very high risk");
+  await screen.findByText("Very high risk.");
   expect(screen.queryByRole("slider")).toBeNull();
 });
 
 test("the example data shows every made-up company and says so", async () => {
-  answer({ "data/ratings.json": demo, "data/prices.json": demoPrices });
+  answer({ "data/ratings.json": demo, "data/prices.json": demoPrices, "data/trades.json": demoTrades });
   for (const ticker of [...Object.keys(demo.stocks), ...Object.keys(demo.others)]) {
-    await search(ticker);
-    await screen.findByRole("heading", { name: new RegExp(`^${ticker} Example`) });
+    render(<App />);
+    await screen.findByText(/It's a made-up stock/);
+    await userEvent.type(screen.getByLabelText("What did they tell you to buy?"), `${ticker}{Enter}`);
+    await screen.findByRole("heading", { level: 1, name: new RegExp(ticker) });
+    expect(document.querySelector(".company")?.textContent).toMatch(/^Example /);
     screen.getByText(/These companies are made up/);
     cleanup();
     window.history.replaceState(null, "", "/");
