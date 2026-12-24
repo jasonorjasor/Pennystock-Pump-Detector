@@ -190,21 +190,33 @@ def settle(folder, long):
     return len(found)
 
 
-def _coverage(long, day):
-    """The thinnest recent session against a normal one. The provider sometimes publishes volume and no price."""
-    if not len(long):
+def _coverage(long, day, names):
+    """Share of the requested stocks with a price on every session the features need.
+
+    Measured against the request, because stocks that never arrive leave no trace in what did.
+    """
+    if not len(long) or not len(names):
         return 0.0
     recent = sessions_between(day - pd.Timedelta(days=60), day)[-NEEDED:]
-    counts = long.groupby("date").ticker.nunique().reindex(recent, fill_value=0)
-    return float(counts.min() / max(counts.median(), 1))
+    held = long[long.date.isin(recent) & long.ticker.isin(names)].groupby("ticker").date.nunique()
+    return float(held.eq(NEEDED).sum() / len(set(names)))
 
 
-def fetch_session(names, day, opens, clock, fetch, sleep, attempts, wait, new=True):
-    """Bars up to `day`, retried while its prices are incomplete and the next session has not opened."""
+def fetch_session(names, day, opens, clock, fetch, sleep, attempts, wait, new=True, below=None, enough=MIN_COVERAGE):
+    """Bars up to `day`, retried while its prices are incomplete and the next session has not opened.
+
+    With `below`, stocks known to cost more are dropped and no longer expected. One that returned
+    nothing stays expected, because its price is unknown.
+    """
     for attempt in range(attempts):
         long, failed = fetch(names, str((day - HISTORY).date()), str((day + pd.Timedelta(days=1)).date()))
-        coverage = _coverage(long, day)
-        if coverage >= MIN_COVERAGE or not new or attempt == attempts - 1 or clock() + pd.Timedelta(seconds=wait) >= opens:
+        asked = set(names)
+        if below and len(long):
+            last = long.sort_values("date").groupby("ticker").Close.last()
+            dear = last.index[last > below]
+            long, asked = long[~long.ticker.isin(dear)], asked.difference(dear)
+        coverage = _coverage(long, day, asked)
+        if coverage >= enough or not new or attempt == attempts - 1 or clock() + pd.Timedelta(seconds=wait) >= opens:
             break
         sleep(wait)
     return long, failed, coverage
@@ -230,7 +242,7 @@ def _record(folder, artifact, day, long, clock, extra):
     return entry
 
 
-def recover(folder, artifact, day, saved, clock):
+def recover(folder, artifact, day, saved, clock, names):
     """Log earlier sessions this computer missed, oldest first, from copies stored before the next open.
 
     Only sessions after the last logged one count, so nothing is ever added behind known results.
@@ -240,7 +252,7 @@ def recover(folder, artifact, day, saved, clock):
     done = []
     for missed in sessions_between(start, day - pd.Timedelta(days=1)) if start < day else []:
         found = saved(str(missed.date()))
-        coverage = _coverage(found["bars"], missed) if found else 0
+        coverage = _coverage(found["bars"], missed, names) if found else 0
         if coverage >= MIN_COVERAGE and _record(folder, artifact, missed, found["bars"], clock, {
                 "coverage": round(coverage, 3), "source": "backup", "received_at": found["received_at"].isoformat(),
                 "prices_sha256": found["sha256"], "run": found["run"]}):
@@ -259,11 +271,12 @@ def log_picks(folder=FORWARD_DIR, workspace=DEFAULT_WORKSPACE, symbols=None, clo
     verify(folder)
     day = completed_session(now=clock())
     opens, status = next_open(day), {"session": str(day.date())}
+    listed = set(symbols if symbols is not None else universe(workspace))
     if saved:
         # A backup that cannot be reached must not cost today's session.
         try:
             with writer_lock(folder):
-                status["recovered"] = recover(folder, artifact, day, saved, clock)
+                status["recovered"] = recover(folder, artifact, day, saved, clock, listed)
         except Exception as exc:  # noqa: BLE001 - reported in the status
             status["backup_error"] = f"{type(exc).__name__}: {exc}"
     new = not any(e["session"] == str(day.date()) for e in entries(folder))
@@ -271,7 +284,7 @@ def log_picks(folder=FORWARD_DIR, workspace=DEFAULT_WORKSPACE, symbols=None, clo
     # Once a session is logged, a rerun only needs the stocks still waiting for an outcome.
     names = set(pending.ticker) if len(pending) else set()
     if new:
-        names |= set(symbols if symbols is not None else universe(workspace))
+        names |= listed
     long, failed, coverage = fetch_session(sorted(names), day, opens, clock, fetch, sleep, attempts, wait, new)
     with writer_lock(folder):
         settled = settle(folder, long) if len(long) else 0

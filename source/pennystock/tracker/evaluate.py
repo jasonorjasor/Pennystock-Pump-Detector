@@ -3,14 +3,15 @@
 1. Is a sharp reversal more likely after an alert than after an ordinary day?
 2. Does social attention rise before an alert, or only once the price has moved?
 """
+from functools import reduce
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
 from ..calendar import logged_late, sessions_between
-from ..core import calculate_pump_score, normalize_bars, valid_bars
-from ..pipeline import HEALTHY
+from ..core import OHLCV, calculate_pump_score, normalize_bars, valid_bars
+from ..pipeline import HEALTHY, HISTORY
 from ..storage import read_csv
 
 EVENT_WINDOW = range(-10, 11)
@@ -38,28 +39,57 @@ def record_quality(days, start, end):
             "alerts": int((days.alert & ~days.late).sum()), "late_alerts": int((days.alert & days.late).sum())}
 
 
-def archived_bars(workspace):
-    """The best bars from the last day the study archived each ticker.
+def _filled(bars, older):
+    """`bars` plus the sessions only an older copy has, moved onto the same price scale.
 
-    One day can hold several fetches, and the provider sometimes returns the newest session
-    without a price. The copy that reaches furthest with valid prices wins, then the longest.
+    Each file is adjusted for the splits and dividends known when it was downloaded, so two files
+    differ by a constant factor on the sessions they share.
     """
-    newest = {}
-    for path in (Path(workspace) / "attempts").glob("*/bars/*.csv"):
-        attempt = path.parent.parent.name
-        if attempt.startswith("track_"):
-            continue
-        # Attempt folders start with the session date.
-        day, (best, paths) = attempt[:10], newest.get(path.stem, ("", []))
-        if day > best:
-            newest[path.stem] = (day, [path])
-        elif day == best:
-            paths.append(path)
+    good, old = bars[valid_bars(bars)], older[valid_bars(older)]
+    if good.empty or old.empty:
+        return old if good.empty else bars
+    lost, shared = old.index.difference(good.index), old.index.intersection(good.index)
+    if lost.empty or shared.empty:
+        return bars
+    scale = (good.Close[shared] / old.Close[shared]).reindex(lost, method="nearest")
+    extra = old.loc[lost, OHLCV].copy()
+    extra[OHLCV[:4]] = extra[OHLCV[:4]].mul(scale, axis=0)
+    extra["Volume"] = extra.Volume / scale
+    return pd.concat([bars.drop(lost, errors="ignore"), extra]).sort_index()
 
+
+def _one_day(paths):
+    """The files from one day as one. The copy that reaches furthest with valid prices leads, then the longest."""
     def reach(bars):
         usable = bars.index[valid_bars(bars)]
-        return (usable[-1] if len(usable) else pd.Timestamp.min, len(usable))
-    return {ticker: max((normalize_bars(pd.read_csv(p)) for p in sorted(paths)), key=reach) for ticker, (_, paths) in newest.items()}
+        return usable[-1] if len(usable) else pd.Timestamp.min, len(usable)
+    return reduce(_filled, sorted((normalize_bars(pd.read_csv(p)) for p in sorted(paths)), key=reach, reverse=True))
+
+
+def archived_bars(workspace):
+    """Each ticker's prices from the scans the study archived.
+
+    The newest file leads. It covers only 100 days, and the provider sometimes drops a session it had
+    before, so older files supply the sessions it lacks. An outcome that was known once stays known.
+    """
+    files = {}
+    for path in (Path(workspace) / "attempts").glob("*/bars/*.csv"):
+        # Attempt folders start with the session date. Tracking runs only hold short windows.
+        if not path.parent.parent.name.startswith("track_"):
+            files.setdefault(path.stem, {}).setdefault(pd.Timestamp(path.parent.parent.name[:10]), []).append(path)
+    result = {}
+    for ticker, found in files.items():
+        unread = sorted(found)
+        wanted = sessions_between(unread[0] - HISTORY, unread[-1])
+        bars = _one_day(found[unread.pop()])
+        have = set(bars.index[valid_bars(bars)])
+        for session in reversed(wanted):
+            while session not in have and (day := next((d for d in unread if d - HISTORY <= session <= d), None)):
+                unread.remove(day)
+                bars = _filled(bars, _one_day(found[day]))
+                have = set(bars.index[valid_bars(bars)])
+        result[ticker] = bars
+    return result
 
 
 def day_outcomes(days, bars):

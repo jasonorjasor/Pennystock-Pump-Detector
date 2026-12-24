@@ -2,11 +2,11 @@ name: Price backup
 # Saves each session's prices for the live test, in case the main computer is off that day.
 on:
   schedule:
-    # Later runs stop at once if the session is saved. Yahoo often blanks the newest prices after 00:00 UTC.
-    - cron: '33 21 * * 1-5'
-    - cron: '23 22 * * 1-5'
-    - cron: '13 23 * * 1-5'
-    - cron: '37 11 * * 2-6'  # last chance before the next open
+    # GitHub has started these four hours late, and Yahoo often blanks the newest prices after 00:00 UTC.
+    # So they begin before the close. A run with nothing to do stops within seconds.
+    - cron: '33 17-23 * * 1-5'
+    - cron: '37 8 * * 2-6'
+    - cron: '37 11 * * 2-6'  # last try: fails if the session is still missing
   workflow_dispatch:
 permissions:
   contents: read
@@ -17,11 +17,30 @@ jobs:
   save:
     runs-on: ubuntu-latest
     timeout-minutes: 75
+    env:
+      LAST_TRY: ${{ github.event.schedule == '37 11 * * 2-6' }}
     steps:
+      - name: Check whether there is anything to do yet
+        id: due
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # A session counts from 30 minutes after the close, so 16.5 hours back gives its date.
+          due=$(TZ=America/New_York date -d '990 minutes ago' +%F)
+          clock=$(TZ=America/New_York date +%H%M)
+          saved=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=session-$due" --jq "[.artifacts[] | select(.workflow_run.head_branch == \"$GITHUB_REF_NAME\")] | length")
+          if [ "$saved" != 0 ]; then skip="session $due is saved"
+          elif [ "$GITHUB_EVENT_NAME" = schedule ] && [ "$LAST_TRY" != true ] && [ "$clock" -ge 930 ] && [ "$clock" -lt 1630 ]; then skip="the market is open"
+          else skip=; fi
+          echo "New York time $clock, session due $due. ${skip:+Nothing to do: $skip}"
+          echo "skip=$skip" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
-      - run: docker build -q -t observatory .
+        if: steps.due.outputs.skip == ''
+      - if: steps.due.outputs.skip == ''
+        run: docker build -q -t observatory .
       - name: Check whether this session is already saved
         id: session
+        if: steps.due.outputs.skip == ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -35,7 +54,6 @@ jobs:
         if: steps.session.outputs.saved == '0'
         env:
           DAY: ${{ steps.session.outputs.day }}
-          LAST_TRY: ${{ github.event.schedule == '37 11 * * 2-6' }}
         run: |
           mkdir out
           docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/out:/app/runs/backup" observatory lab capture

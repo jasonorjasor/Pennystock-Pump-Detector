@@ -25,6 +25,9 @@ PUBLIC_KEY = "7e128b78da17458767bce600865e464ff313402192196c392a38ce0af558f970"
 KEY_FILE = forward.FORWARD_DIR / "backup.key"
 FOLDER = ROOT / "runs" / "backup"
 BRANCH = "main"
+# Below the live test's .9, because this list is wider: about 5% of it has no price or too short a
+# history on a good day. `recover` checks a saved copy again, against the live test's own list.
+MIN_SAVED = .85
 
 
 def make_key(path=KEY_FILE):
@@ -60,17 +63,10 @@ def capture(out, symbols=None, clock=lambda: pd.Timestamp.now(tz="UTC"), fetch=m
     opens = forward.next_open(day)
     names = symbols if symbols is not None else _listed()
 
-    def cheap(*request):
-        """Only stocks the live test could use, so completeness is measured on them."""
-        bars, missing = fetch(*request)
-        if len(bars):
-            last = bars.sort_values("date").groupby("ticker").Close.last()
-            bars = bars[bars.ticker.isin(last.index[last <= forward.DOWNLOAD_BELOW])]
-        return bars, missing
-
-    long, failed, coverage = forward.fetch_session(names, day, opens, clock, cheap, sleep, attempts, wait)
+    # Only stocks the live test could use are kept, so completeness is measured on them.
+    long, failed, coverage = forward.fetch_session(names, day, opens, clock, fetch, sleep, attempts, wait, below=forward.DOWNLOAD_BELOW, enough=MIN_SAVED)
     result = {"session": str(day.date()), "coverage": round(coverage, 3), "chunks_failed": len(failed)}
-    if coverage < forward.MIN_COVERAGE:
+    if coverage < MIN_SAVED:
         return result | {"state": "prices_unavailable"}
     buffer = io.BytesIO()
     long.to_parquet(buffer, index=False)

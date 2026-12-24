@@ -106,6 +106,18 @@ class ForwardTests(unittest.TestCase):
         self.assertEqual((len(calls), self.waits, forward.entries(self.folder)), (3, [900, 900], []))
         self.assertEqual(self.log(DAY, fetch=fetch)["state"], "logged")
 
+    def test_stocks_that_never_arrive_count_as_missing(self):
+        day, full = SESSIONS[DAY], self.long[self.long.date <= SESSIONS[DAY]]
+        number = full.ticker.str[1:].astype(int)
+        odd_days = full.date.map({d: n % 2 for n, d in enumerate(SESSIONS)})
+        cases = {"all": (full, 1), "same quarter every day": (full[number < 10], .25), "halves on alternate days": (full[number % 2 == odd_days], 0),
+                 "nothing": (full.iloc[:0], 0)}
+        for label, (bars, expected) in cases.items():
+            with self.subTest(label):
+                self.assertEqual(forward._coverage(bars, day, self.names), expected)
+        self.bars = full[number < 10]
+        self.assertEqual((self.log(DAY)["state"], forward.entries(self.folder)), ("prices_unavailable", []))
+
     def test_outcomes_wait_ten_sessions_and_match_the_frozen_rule(self):
         self.log(DAY)
         rows = forward.logged(self.folder)

@@ -102,6 +102,9 @@ class BackupTests(unittest.TestCase):
         many = pd.concat([dear, dear.assign(ticker="E" + dear.ticker), blank], ignore_index=True)
         result = self.capture(DAY, fetch=lambda names, start, end: (many[many.date.lt(end)], []))
         self.assertEqual(result["state"], "prices_unavailable")
+        # A third of the list never arrives at all. The rest is perfect.
+        result = self.capture(DAY, fetch=lambda names, start, end: (self.long[self.long.ticker.gt("T13") & self.long.date.lt(end)], []))
+        self.assertEqual(result["state"], "prices_unavailable")
         times = iter([close_of(DAY)] + [pd.Timestamp(f"{name(DAY + 1)}T14:30:00Z")] * 5)
         self.assertEqual(self.capture(DAY, clock=lambda: next(times))["state"], "too_late")
         self.assertFalse((self.temp / "out").exists())

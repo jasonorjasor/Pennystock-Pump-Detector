@@ -197,13 +197,17 @@ The hand-written score loses to plain volatility. The best model beats volatilit
 
 **Why encrypted.** The repository is public and the prices may not be republished. The job only holds the public key, so there is no secret to leak.
 
+**Its own limit is 85%.** The backup asks for every listed stock, and about 5% of the cheap ones have no price or too short a history on a good day. Before a saved copy is used, it is checked again against the live test's own list, at 90%.
+
 **Weak spot.** GitHub can run scheduled jobs late, and pauses them after 60 days without repository activity. The backup uses the same Yahoo prices, so it does not help if Yahoo itself is down. It covers the live test only, not the original study.
 
 ### 24. Skip a session when an earlier day is missing
 
-**Choice.** A session is logged only if at least 90% of stocks have prices on each of the last 22 sessions, not just on the day itself.
+**Choice.** A session is logged only if at least 90% of the requested stocks have a price on every one of the last 22 sessions. On a normal day 99% do.
 
 **Why.** On December 23, 2026, Yahoo had no prices for the day before, even for Apple. The first version checked only the newest day, so it would have ranked 4 stocks instead of about 770 and sealed that into the record. Testing the backup on real data exposed this minutes before the first live run.
+
+**A second gap.** The next version compared each day with the other days, so it could not see stocks that never arrived. With only 10 of 100 stocks delivered every day, it reported 100%. An outside review found this before anything was logged. Coverage is now measured against the list that was asked for. This is a data check: the model, its features and the registered rules did not change.
 
 **Weak spot.** Such a session is lost. It happened on 1 of the 55 evenings the original study had saved.
 
@@ -211,13 +215,26 @@ The hand-written score loses to plain volatility. The best model beats volatilit
 
 **Choice.** The cloud job does not assume it runs once a day, on time. Each run looks at what the last session still needs, does only that, and saves the result to a private repository.
 
-**Why.** Free schedulers run late, run twice or skip a day. If running again is always safe, four cheap attempts a day replace one fragile one. Data stays private because the prices may not be republished; the code stays public.
+**Why.** Free schedulers run late, run twice or skip a day. If running again is always safe, several cheap attempts a day replace one fragile one. Data stays private because the prices may not be republished; the code stays public.
+
+**Why tries start before the close.** On the first evening, GitHub started both scheduled runs about four hours late, after the time when Yahoo often blanks the newest prices. Tries now begin at 17:33 UTC, so a late one still lands in time. A try that arrives while the market is open, or after the work is done, stops within seconds.
 
 **Why not a server.** A free server would need an account with a card, updates and monitoring. This job works for a few minutes a day.
 
 **Weak spot.** The cloud and the main computer download prices separately, so small differences are possible. Both run side by side and are compared before the cloud takes over. Until then, the main computer's log is the official one.
 
+### 26. A finished result must not disappear
+
+**Choice.** The results page rebuilds outcomes from the newest saved prices, and fills any session that file lacks from older ones, put on the same price scale.
+
+**Why.** It used to read only the newest file. When Yahoo dropped December 22, two finished alerts vanished and the reversal rate rose from 70% to 71% with no new information. Each file also covers only 100 days, so the study's first days had begun to drop out. The rebuilt numbers now match all 107 finished alerts in the study's own record.
+
+**Weak spot.** A session that no saved file contains stays missing. It is never estimated.
+
 ## Hard questions
+
+**Does it still look for pumps?**
+Not directly. It predicts sharp drops, and most of the model's picks were not rising: 56% fell on the day they were picked. There is no list of confirmed pumps to train on. As a check, stocks already up 30% in five days fell sharply 46% of the time, against 21% overall, and the model's lead over volatility was the same 2 points there as on all stocks, comparing the top third of each ranking. That check was made after seeing the data, so it is a hint, not a result.
 
 **Isn't 70% just because you picked wild stocks?**
 Partly. Ordinary days on the same stocks fall sharply 51% of the time, so the fair number is the 18-point gap, with an interval of 8 to 28. Across the whole market the rate is 37%.

@@ -303,7 +303,29 @@ class EvaluateTests(unittest.TestCase):
             for name, bars in (("2026-10-08_z", good.iloc[:-1]), ("2026-10-09_a", good.iloc[2:]), ("2026-10-09_catchup_b", blank)):
                 save_csv(Path(root) / "attempts" / name / "bars/ABCD.csv", bars)
             chosen = evaluate.archived_bars(root)["ABCD"]
-        self.assertEqual((len(chosen), chosen.Close.iloc[-1]), (5, 2.0))
+        self.assertEqual((len(chosen), chosen.Close.iloc[-1]), (7, 2.0))
+
+    def test_a_finished_outcome_survives_newer_files_with_gaps(self):
+        dates = sessions_between("2026-08-03", "2026-10-09")
+        close = 3 * np.exp(np.cumsum(np.random.default_rng(5).normal(0, .06, len(dates))))
+        full = pd.DataFrame({"Date": dates, "Open": close, "High": close * 1.02, "Low": close * .98, "Close": close, "Volume": 1000.0})
+        # The newer file starts later, lacks two sessions, and was downloaded after a 1-for-4 reverse split.
+        newer = full.iloc[8:].drop(index=[20, 33]).assign(Volume=250.0)
+        newer[["Open", "High", "Low", "Close"]] *= 4
+        blank = full.iloc[[-1]].assign(Close=np.nan)
+        days = pd.DataFrame({"ticker": "ABCD", "session": [str(d.date()) for d in dates], "alert": True})
+        with tempfile.TemporaryDirectory() as root:
+            save_csv(Path(root) / "attempts/2026-10-08_a/bars/ABCD.csv", full.iloc[:-1])
+            before = evaluate.day_outcomes(days, evaluate.archived_bars(root))
+            save_csv(Path(root) / "attempts/2026-10-09_b/bars/ABCD.csv", newer)
+            save_csv(Path(root) / "attempts/2026-10-12_c/bars/ABCD.csv", blank)
+            bars = evaluate.archived_bars(root)["ABCD"]
+            after = evaluate.day_outcomes(days, {"ABCD": bars})
+        self.assertEqual(len(before), len(dates) - 11)
+        pd.testing.assert_frame_equal(after.iloc[:-1], before)
+        self.assertEqual(len(after), len(dates) - 10)
+        np.testing.assert_allclose(bars.Close, close * 4)
+        np.testing.assert_allclose(bars.Volume, 250)
 
     def attention(self, pattern):
         sessions = sessions_between("2026-06-01", "2026-10-30")
