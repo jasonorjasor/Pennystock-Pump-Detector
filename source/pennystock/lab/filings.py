@@ -17,11 +17,16 @@ For 3 and 4 the whole interval must be above zero, by stock and by time, and at 
 sign's days must have similar days to compare with. Six signs are tested, so
 each interval is 99.2% wide instead of 95%. Separately, a model with filings must beat the same
 model without them on both the AUC (by at least 0.005) and the number of sharp falls it picks.
+
+Added after the results were seen, and not part of any pass mark: `AGES`, which asks whether the
+risk fades as a filing gets older.
 """
 import gzip
 import json
 import time
 import urllib.request
+from concurrent.futures import ProcessPoolExecutor
+from multiprocessing import get_context
 from pathlib import Path
 
 import numpy as np
@@ -43,6 +48,7 @@ SIGNS = {
     "late": (("NT 10-K", "NT 10-Q", "NT 20-F"), 30, 1),
 }
 RATIO, STOCKS, AUC_GAIN, GROUPS, COVERED = 1.3, 30, .005, 50, .8
+AGES = ((0, 30), (30, 60), (60, 90), (90, 150))  # Sessions since the filing.
 WIDE = {"quantiles": (.05 / 12, 1 - .05 / 12), "draws": 10_000}
 
 
@@ -68,13 +74,16 @@ def download(contact, tickers, through, folder=MARKET_DIR, get=_get, sleep=time.
     The SEC asks automated tools for a contact address. It is sent with each request and never saved.
     The first refusal ends the run, because asking again would be ignoring it.
     """
-    if "@" not in (contact or ""):
-        raise ValueError("The SEC asks for a contact email. Set SEC_CONTACT to the address you want to send it.")
+    def ask(path):
+        if "@" not in (contact or ""):
+            raise ValueError("The SEC asks for a contact email. Set SEC_CONTACT to the address you want to send it.")
+        return get(SITE + path, contact)
+
     folder = Path(folder) / "filings"
     folder.mkdir(parents=True, exist_ok=True)
     names = folder / "companies.json"
     if not names.exists():
-        listed = {row["ticker"].upper(): int(row["cik_str"]) for row in json.loads(get(SITE + "files/company_tickers.json", contact)).values()}
+        listed = {row["ticker"].upper(): int(row["cik_str"]) for row in json.loads(ask("files/company_tickers.json")).values()}
         atomic_text(names, json.dumps({t: listed[t.replace(".", "-")] for t in sorted(tickers) if t.replace(".", "-") in listed}))
     ciks = set(json.loads(names.read_text(encoding="utf-8")).values())
     fetched = 0
@@ -83,7 +92,7 @@ def download(contact, tickers, through, folder=MARKET_DIR, get=_get, sleep=time.
         if path.exists():
             continue
         sleep(1)
-        table = read_index(gzip.decompress(get(f"{SITE}Archives/edgar/full-index/{quarter.year}/QTR{quarter.quarter}/master.gz", contact)), ciks)
+        table = read_index(gzip.decompress(ask(f"Archives/edgar/full-index/{quarter.year}/QTR{quarter.quarter}/master.gz")), ciks)
         temporary = path.with_suffix(".partial")
         table.to_parquet(temporary, index=False)
         temporary.replace(path)
@@ -99,11 +108,12 @@ def load(folder=MARKET_DIR):
     return pd.DataFrame({"ticker": list(companies), "cik": list(companies.values())}).merge(rows, on="cik")
 
 
-def attach(days, filings, same_day=False):
+def attach(days, filings, same_day=False, signs=SIGNS, age=0):
     """Add one column per sign, using only filings dated before each session.
 
     Days before a company's first filing are dropped: with no match at the SEC, "no filing" is unknown.
-    `same_day` also counts filings dated that session, some of which came after the close.
+    `same_day` also counts filings dated that session, some of which came after the close. `age` moves
+    every window that many sessions into the past.
     """
     grid = sessions_between(filings.filed.min(), days.session.max())
     known = grid.searchsorted(filings.filed, side="left" if same_day else "right")
@@ -113,13 +123,14 @@ def attach(days, filings, same_day=False):
     out = days[days.ticker.isin(tickers)]
     row, place = grid.get_indexer(out.session), tickers.get_indexer(out.ticker)
     counts = {}
-    for name, (forms, window, needed) in SIGNS.items():
+    for name, (forms, window, needed) in signs.items():
         use = filings.form.isin(forms).to_numpy() & (known < len(grid))
         # Several filings of one kind on one day are one event.
         event = np.zeros((len(grid) + 1, len(tickers)))
         event[known[use] + 1, column[use]] = 1
         total = event.cumsum(axis=0)
-        counts[name] = total[row + 1, place] - total[np.maximum(row + 1 - window, 0), place] >= needed
+        end = np.maximum(row + 1 - age, 0)
+        counts[name] = total[end, place] - total[np.maximum(end - window, 0), place] >= needed
     out = out.assign(**counts)
     return out[row >= out.ticker.map(first).to_numpy()].reset_index(drop=True)
 
@@ -187,21 +198,42 @@ def compare_models(days):
     return result
 
 
-def prepare(panel, predictions, filings, same_day=False):
+def prepare(folder=MARKET_DIR, same_day=False):
+    """Every finished ticker-day with its filing signs, the model's estimate and whether price was quiet."""
     from ..check import steps
-    days = panel[panel.known].merge(predictions[["session", "ticker", "boosted"]], on=["session", "ticker"], how="left", validate="one_to_one")
+    folder = Path(folder)
+    panel, estimates = pd.read_parquet(folder / "panel.parquet"), pd.read_parquet(folder / "predictions.parquet", columns=["session", "ticker", "boosted"])
+    days = panel[panel.known].merge(estimates, on=["session", "ticker"], how="left", validate="one_to_one")
     days["quiet"] = np.logical_and.reduce([reached == 0 for reached in steps(days).values()])
-    return attach(days, filings, same_day)
+    return attach(days, load(folder), same_day)
+
+
+def by_age(days, filings, name):
+    """The same comparison with older filings. A warning about timing would fade; one about the company would not."""
+    quiet, rows = days[days.quiet & days.boosted.notna()].drop(columns=list(SIGNS)), []
+    for start, end in AGES:
+        aged = attach(quiet, filings, signs={name: (SIGNS[name][0], end - start, 1)}, age=start)
+        rows.append({"from": start, "to": end, "fell": float(aged[aged[name]].reversal.mean())} | _matched(aged, name, "boosted"))
+    return rows
+
+
+def _part(folder, name):
+    days = prepare(folder)
+    if name == "model":
+        return compare_models(days)
+    if name in SIGNS:
+        found = judge(days, name)
+        return found | {"by_age": by_age(days, load(folder), name)} if found["useful"] else found
+    quiet = days[days.quiet]
+    return {"first": str(days.session.min().date()), "last": str(days.session.max().date()), "days": len(days), "stocks": int(days.ticker.nunique()),
+            "fell": float(days.reversal.mean()), "quiet_days": len(quiet), "quiet_fell": float(quiet.reversal.mean())}
 
 
 def evaluate(folder=MARKET_DIR):
-    folder = Path(folder)
-    panel, filings = pd.read_parquet(folder / "panel.parquet"), load(folder)
-    predictions = pd.read_parquet(folder / "predictions.parquet")
-    days = prepare(panel, predictions, filings)
-    result = {"first": str(days.session.min().date()), "last": str(days.session.max().date()), "days": len(days), "stocks": int(days.ticker.nunique()),
-              "left_out": {"days": int(panel.known.sum()) - len(days), "stocks": int(panel.ticker.nunique() - days.ticker.nunique())},
-              "fell": float(days.reversal.mean()), "quiet_days": int(days.quiet.sum()), "quiet_fell": float(days[days.quiet].reversal.mean()),
-              "signs": {name: judge(days, name) for name in SIGNS}, "model": compare_models(days)}
-    save_json(folder / "filings.json", result)
+    # Separate processes, because no part needs another's result.
+    with ProcessPoolExecutor(max_workers=4, mp_context=get_context("spawn")) as pool:
+        parts = {name: pool.submit(_part, folder, name) for name in ("model", *SIGNS, "covered")}
+        parts = {name: part.result() for name, part in parts.items()}
+    result = parts["covered"] | {"signs": {name: parts[name] for name in SIGNS}, "model": parts["model"]}
+    save_json(Path(folder) / "filings.json", result)
     return result

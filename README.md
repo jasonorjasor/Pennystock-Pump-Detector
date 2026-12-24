@@ -37,13 +37,14 @@ With real stocks, after setting up as described under "Start here" and running `
 
 ## What it found
 
-Results as of December 22, 2026. "Fell sharply" is one fixed ten-session rule used everywhere below.
+Results as of December 23, 2026. "Fell sharply" is one fixed ten-session rule used everywhere below.
 
 | Question | Answer |
 |---|---|
 | Do alerts logged in advance mark days that end badly? | Yes. 70% fell sharply (86 finished alerts), against 51% of ordinary days for the same tickers. |
 | Does that hold outside the watchlist? | Yes, but smaller. Across 2,133 tickers, 37% of 14,676 alerts fell sharply, against 21% of ordinary days for equally volatile stocks. |
 | Can a model do better? | Yes. With the same number of picks per day, gradient boosting hit 63%, the alert score 38%, and volatility alone 53%. |
+| Do SEC filings warn before the price does? | Two of six kinds do. On days when the price looked calm, 28% of stocks that had recently registered shares for sale fell sharply, against 12% of others. |
 | Can you make money from it? | Not shown. Shorting every alert earns about nothing after 1% costs each way, before borrow fees. |
 | Does social media see it coming? | No sign of it. Bluesky posts rise on the alert day, not in the five sessions before. |
 

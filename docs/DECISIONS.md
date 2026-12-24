@@ -265,6 +265,31 @@ The hand-written score loses to plain volatility. The best model beats volatilit
 
 **Still to do.** The older importer and its dashboard tab stay until the watchlist study reaches 60 sessions, because the daily run that records the study still reads their files.
 
+### 30. Test SEC filings before trusting them
+
+**Choice.** Six filing signs were tested on 428,119 past days. The signs and the pass mark were committed before any filing was downloaded. Two passed and four did not.
+
+The test uses only days when the price shows no warning sign, because that is where a filing could add something. Each filing counts from the session after its date. "Extra" compares similar days in the same month that the price-only model ranked about the same.
+
+| Filing | Fell sharply | Other calm days | Extra, in points (99.2% interval) | Passed |
+|---|---|---|---|---|
+| Registered shares for sale (S-1, F-1), last 30 sessions | 28% | 12% | +12 (6 to 18) | Yes |
+| Late financial report, last 30 sessions | 20% | 12% | +7 (3 to 12) | Yes |
+| Three or more share sales in a year | 18% | 12% | +3 (0 to 5) | No, just missed |
+| Resale by existing holders, last 10 sessions | 18% | 12% | +3 (-2 to 8) | No |
+| New shares sold, last 10 sessions | 15% | 12% | 0 (-3 to 3) | No |
+| Shelf registration, last 60 sessions | 15% | 12% | +1 (-1 to 4) | No |
+
+**The surprise.** The expected answer was that a share sale warns of a fall. It adds nothing: on 67% of the days after a sale was filed, the price already showed a warning sign. The useful filing is the earlier one, where a company registers shares that may be sold later.
+
+**What it does not mean.** The filing does not say a fall is about to happen. The extra risk is 12 points for the newest registrations and still 10 points when they are 90 to 150 sessions old, so the filing marks a risky kind of company, not a moment. That check was added after seeing the results.
+
+**The model.** Adding all six signs did not help it. It picked exactly as many sharp falls as before, so filings are worth showing to a person but are not a reason to replace the model.
+
+**Weak spot.** The signs rarely add something new, because the price usually warns too. In the December 23 ratings they applied to 4 of the 372 stocks rated "No warning signs found". Companies delisted before late 2026 are missing, and the result has not been confirmed on new days yet.
+
+**A flaw found in time.** The first version compared days within tenths. A made-up sign that only marked jumpy stocks passed it, so the comparison was tightened before any filing was downloaded.
+
 ## Hard questions
 
 **Does it still look for pumps?**

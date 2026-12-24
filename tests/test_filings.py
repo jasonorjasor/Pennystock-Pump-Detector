@@ -45,6 +45,13 @@ class TimingTests(unittest.TestCase):
         self.assertEqual(list(out.index[out.selling]), list(sessions_between("2024-08-07", "2024-08-23")))
         self.assertTrue(filings.attach(rows("A"), table, same_day=True).set_index("session").selling["2024-08-06"])
 
+    def test_an_older_window_starts_where_the_newer_one_ends(self):
+        table = filed(("A", "10-Q", "2024-07-01"), ("A", "S-1", "2024-08-06"))
+        sign = {"registered": (("S-1",), 30, 1)}
+        new, old = (filings.attach(rows("A"), table, signs=sign, age=age).set_index("session").registered for age in (0, 30))
+        self.assertEqual((new.sum(), old.sum(), (new & old).sum()), (30, 30, 0))
+        self.assertGreater(old[old].index.min(), new[new].index.max())
+
     def test_serial_selling_needs_three_separate_days(self):
         table = filed(("A", "10-Q", "2024-07-01"), ("A", "424B5", "2024-08-06"), ("A", "424B5", "2024-08-06"),
                       ("A", "424B4", "2024-09-03"), ("A", "424B5", "2024-10-01"))
