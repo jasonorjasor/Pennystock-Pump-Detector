@@ -296,7 +296,7 @@ The test uses only days when the price shows no warning sign, because that is wh
 
 **Why not just list the filing.** The model sees prices only. Among the stocks it rated calmest, 7% fell sharply, but 18% did when they had one of these filings. In the next group it was 16% and 25%. A headline of "7 of 100" above a filing warning would have been wrong.
 
-**What it changed.** On December 21 prices, 43 of 771 rated stocks had such a filing, and 23 of them moved up a level. No other stock changed. The live test is separate and still uses prices only.
+**What it changed.** On December 21 prices, 43 of 771 rated stocks had such a filing, and 24 of them got a higher rating. No other stock changed. The live test is separate and still uses prices only.
 
 **One request a day.** The SEC asks automated tools for a contact address. It is kept in one local file next to the workspace, so tests, which use temporary workspaces, cannot send anything. The day is marked as used before asking, so an error or a second run never asks again.
 
