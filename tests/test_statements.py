@@ -22,7 +22,7 @@ def quarter(folder, reports, numbers, name="2024Q2"):
     path = Path(folder) / f"{name}.zip"
     sub = pd.DataFrame([r if len(r) == 5 else (*r, "10-Q") for r in reports], columns=["adsh", "cik", "period", "filed", "form"])
     with zipfile.ZipFile(path, "w") as files:
-        files.writestr("sub.txt", sub.assign(name="X").to_csv(sep="\t", index=False))
+        files.writestr("sub.txt", sub.assign(name="X", sic=[6798 if c == 66 else 2834 for c in sub.cik]).to_csv(sep="\t", index=False))
         files.writestr("num.txt", pd.DataFrame(numbers, columns=COLUMNS).to_csv(sep="\t", index=False))
     return path
 
@@ -52,6 +52,13 @@ class StatementTests(unittest.TestCase):
         for other in (number("a", spent[1], -600, qtrs=1, ddate=20230331), number("a", spent[1], -600, qtrs=1, segments="Parent=X;"),
                       number("a", spent[1], -600, qtrs=1, coreg="SUB"), number("a", spent[1], -600, qtrs=1, uom="CNY")):
             self.assertTrue(np.isnan(self.one(cash, other).months), other)
+
+    def test_months_of_cash_are_unknown_for_funds_and_lenders(self):
+        numbers = [number(a, tag, v, qtrs=q) for a in "ab" for tag, v, q in (("CashAndCashEquivalentsAtCarryingValue", 9, 0), ("NetCashProvidedByUsedInOperatingActivities", -9, 1),
+                                                                         ("StockholdersEquity", 5, 0))]
+        table = self.table([("a", 1, 20240331, 20240510), ("b", 66, 20240331, 20240510)], numbers)
+        self.assertEqual(table.months.fillna(-1).tolist(), [3, -1])
+        self.assertEqual(table.owned.tolist(), [5, 5])
 
     def test_sales_need_an_income_statement_and_any_sale_counts(self):
         lost = number("a", "NetIncomeLoss", -5, qtrs=1)

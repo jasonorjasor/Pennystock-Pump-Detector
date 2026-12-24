@@ -22,6 +22,9 @@ latest number is known and at most 270 days old, because "not reported" is not t
 Added after the first results, and before its own: the SEC publishes these files once a quarter, so the
 stock check would learn each number up to three months late. `LATE` repeats the whole test as if every
 number became known a week after its quarter ended. Only a sign that passes both ways could be shown.
+
+Also added after the first results, and before its own: months of cash say nothing about banks, lenders
+and funds, whose cash moves for other reasons. `FINANCE` leaves them out of that one sign.
 """
 import json
 import time
@@ -41,6 +44,7 @@ FIRST, LAST = "2023Q2", "2026Q3"  # A year before the first rated day, to the ne
 FRESH = pd.Timedelta(days=270)
 MONTHS, GROWTH = 6, 1.5
 LATE = pd.Timedelta(days=7)
+FINANCE = (6000, 6799)  # Industry codes for finance, insurance and real estate.
 SIGNS = {
     "cash_short": "Its latest report showed under six months of cash at the pace it was spending",
     "more_shares": "Its latest report showed at least half again as many shares as a year before, splits aside",
@@ -90,7 +94,7 @@ def download(contact, folder=MARKET_DIR, get=filings._get, sleep=time.sleep):
 def read(path, ciks):
     """The numbers this test needs from one quarter: one row for each number in a report."""
     with zipfile.ZipFile(path) as files:
-        reports = pd.read_csv(files.open("sub.txt"), sep="\t", usecols=["adsh", "cik", "form", "period", "filed"], dtype={"adsh": str, "form": str})
+        reports = pd.read_csv(files.open("sub.txt"), sep="\t", usecols=["adsh", "cik", "sic", "form", "period", "filed"], dtype={"adsh": str, "form": str})
         reports = reports[reports.cik.isin(ciks) & reports.period.notna()]
         wanted, parts = set(reports.adsh), []
         columns = ["adsh", "tag", "ddate", "qtrs", "uom", "segments", "coreg", "value"]
@@ -117,7 +121,7 @@ def _first(numbers, tags):
 
 def reports(numbers):
     """One row per report: when it was filed, what date it describes, and what it says."""
-    about = numbers.drop_duplicates("adsh").set_index("adsh")[["cik", "filed", "period"]]
+    about = numbers.drop_duplicates("adsh").set_index("adsh")[["cik", "sic", "filed", "period"]]
     now = numbers[numbers.ddate == numbers.period]
     held, spent = now[now.qtrs == 0], now[now.qtrs.between(1, 4)]
     # The longest stretch a report covers, such as nine months in the third quarter.
@@ -129,6 +133,7 @@ def reports(numbers):
     burned, left = -flow.value / (3 * flow.qtrs), (cash.value + extra).reindex(flow.index)
     # A company that brings in cash cannot run out at that pace.
     out = about.assign(months=(left / burned.where(burned > 0)).where(burned > 0, np.inf).where(left.notna()))
+    out["months"] = out.months.mask(out.sic.between(*FINANCE))
     out["owned"] = _first(held, OWNED).value
     # Known only for reports with an income statement.
     told = _first(spent, RESULT).index
