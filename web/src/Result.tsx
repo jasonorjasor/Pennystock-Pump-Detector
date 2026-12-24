@@ -1,5 +1,15 @@
 import { type Ref, useState } from "react";
-import { day, dollars, type Found, outOf100, type Prices, type Ratings, type Sign, type Stock } from "./data";
+import {
+  day,
+  dollars,
+  type Found,
+  type Halt,
+  outOf100,
+  type Prices,
+  type Ratings,
+  type Sign,
+  type Stock,
+} from "./data";
 import { Line, type Note } from "./Line";
 
 function Signs({ title, signs, rated }: { title: string; signs: Sign[]; rated: boolean }) {
@@ -26,7 +36,28 @@ function Signs({ title, signs, rated }: { title: string; signs: Sign[]; rated: b
   );
 }
 
-function When({ stock, filings }: { stock: Stock; filings: string | null }) {
+/** The one fact that beats every rating: whoever holds it is stuck. */
+function Stopped({ halt, checked }: { halt: Halt; checked: string }) {
+  const read = new Date(checked).toLocaleString("en-US", {
+    month: "long",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: "America/New_York",
+  });
+  return (
+    <p>
+      <strong>
+        {halt.why} on {day(halt.since, { weekday: undefined })}.
+      </strong>{" "}
+      Until it starts again, nobody who owns it can sell it on an exchange. This was still true on {read}, New
+      York time.
+    </p>
+  );
+}
+
+function When({ stock, ratings }: { stock: Stock; ratings: Ratings }) {
+  const filings = ratings.filings_through;
   if (!stock.session) return null;
   return (
     <p className="when">
@@ -37,6 +68,8 @@ function When({ stock, filings }: { stock: Stock; filings: string | null }) {
       {stock.cik !== undefined && filings
         ? `Uses SEC filings through ${day(filings)}.`
         : stock.state === "checked" && "Its SEC filings were not checked."}{" "}
+      {stock.state === "checked" && !stock.year && "Its past year was not checked. "}
+      {!ratings.halts && "Whether trading is stopped was not checked. "}
       {Boolean(stock.cik) && (
         <a href={`https://www.sec.gov/edgar/browse/?CIK=${stock.cik}`}>Read its SEC filings</a>
       )}
@@ -69,12 +102,17 @@ function Meaning({ stock, usual }: { stock: Stock; usual: number }) {
         {stock.higher !== undefined &&
           ` Ten trading days later, ${outOf100(stock.higher)} of 100 were higher than when they started.`}
       </p>
-      {stock.similar_filing && <p>That counts only stocks that also had a filing like this one's.</p>}
+      {stock.similar_past && (
+        <p>
+          That counts only stocks that also had{" "}
+          {stock.similar_past === 1 ? "a warning" : "two or more warnings"} in their past or filings.
+        </p>
+      )}
       {calm && (
         <p>
           It only means the recent price and volume look ordinary
-          {stock.cik !== undefined
-            ? ", and there is no recent filing of the two kinds this check looks for"
+          {stock.year || stock.cik !== undefined
+            ? `, and nothing in its ${[stock.year && "past year", stock.cik !== undefined && "recent filings"].filter(Boolean).join(" or ")} matches what this check looks for`
             : ""}
           .
         </p>
@@ -139,6 +177,7 @@ export function Result({
       </section>
     );
 
+  const halt = found.halt;
   const stock = found.kind === "stock" ? found.stock : undefined;
   const company = found.kind === "stock" ? found.stock.company : found.company;
   const checked = stock?.state === "checked";
@@ -154,7 +193,7 @@ export function Result({
   const words = (
     <>
       <h1 ref={heading} tabIndex={-1}>
-        {headline(found.ticker, stock)}
+        {halt ? `Trading in ${found.ticker} is stopped.` : headline(found.ticker, stock)}
       </h1>
       {company && <p className="company">{company}</p>}
       {found.kind === "other" && (
@@ -162,7 +201,10 @@ export function Result({
           {found.ticker} {found.reason}
         </p>
       )}
-      {stock && (checked ? <Meaning stock={stock} usual={ratings.usual} /> : <p>{stock.message}</p>)}
+      {halt && ratings.halts && <Stopped halt={halt} checked={ratings.halts.checked} />}
+      {stock && checked && !halt && <Meaning stock={stock} usual={ratings.usual} />}
+      {/* "It may be halted" adds nothing once that is known. */}
+      {stock && (halt ? stock.state !== "old_prices" : !checked) && <p>{stock.message}</p>}
     </>
   );
   return (
@@ -216,12 +258,8 @@ export function Result({
           </p>
         )}
         {checked &&
-          [...new Set(signs.flatMap((sign) => sign.note ?? []))].map((note) => (
-            <p key={note}>
-              <strong>About the filing:</strong> {note}
-            </p>
-          ))}
-        {stock && <When stock={stock} filings={ratings.filings_through} />}
+          [...new Set(signs.flatMap((sign) => sign.note ?? []))].map((note) => <p key={note}>{note}</p>)}
+        {stock && <When stock={stock} ratings={ratings} />}
       </div>
     </section>
   );

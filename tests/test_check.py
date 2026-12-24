@@ -11,6 +11,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "source"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from pennystock import check, cli
+from pennystock.calendar import sessions_between
 from pennystock.lab import events, forward
 from test_forward import CUT, DAY, close_of
 from test_lab import SESSIONS, history
@@ -37,9 +38,10 @@ class CheckTests(unittest.TestCase):
         return check.check(ticker, self.model if model else None, listed, now=close_of(at), fetch=fetch, filed=filed)
 
     def calm(self, **last):
-        """A quiet $2 stock, with changes to its last day."""
-        dates = SESSIONS[DAY - 80:DAY + 1]
-        close = 2 * np.exp(np.cumsum(np.random.default_rng(1).normal(0, .01, len(dates))))
+        """A quiet $2 stock that has traded for years, with changes to its last day."""
+        dates = sessions_between(SESSIONS[DAY] - pd.Timedelta(days=500), SESSIONS[DAY])
+        moves = np.random.default_rng(1).normal(0, .01, 81)
+        close = 2 * np.exp(np.r_[.01 * np.sin(np.arange(len(dates) - 81)), np.cumsum(moves)])
         bars = pd.DataFrame({"ticker": "T01", "date": dates, "Open": close, "High": close * 1.01, "Low": close * .99, "Close": close,
                              "Volume": 1e6 * (1 + .1 * np.sin(np.arange(len(dates)))), "Stock Splits": 0.0})
         for field, factor in last.items():
@@ -84,16 +86,20 @@ class CheckTests(unittest.TestCase):
         for at, estimate in enumerate((.05, .15, .25, .35, .45, .55, .65, .75)):
             with patch.object(forward, "_rank_columns", return_value=pd.DataFrame({"boosted": [estimate]}, index=["T01"])):
                 found, plain = (self.look(bars=self.calm(), filed=x) for x in (filed, None))
-            self.assertEqual((found["estimate"], found["similar"]), (estimate, past["filings"]["estimates"][at]))
-            self.assertGreater(found["similar"]["fell"], plain["similar"]["fell"])
+            own, overall = past["background"]["estimates"][0][at], past["estimates"][at]
+            adds = own["fell"] > overall["fell"]
+            self.assertEqual((found["estimate"], found["similar"], plain["similar"]), (estimate, own if adds else overall, overall))
+            self.assertEqual(found.get("similar_past"), 1 if adds else None)
+            # Where the price looks calm, the past is worth the most.
+            self.assertTrue(adds or at > 4)
             order = [words for _, words in check.LEVELS][::-1]
             order.insert(1, "Some warning signs")
             self.assertGreater(order.index(found["level"]) + (estimate >= .2), order.index(plain["level"]))
-            self.assertIn("had a filing like this", check.message(found))
+            self.assertEqual("had a warning in their past or filings" in check.message(found), adds)
         self.assertEqual([s["text"] for s in found["signs"]], ["Filed to put more shares up for sale (September 2)"])
 
     def test_a_filing_is_compared_with_calm_stocks_only_when_the_price_is_calm(self):
-        past = check.reference()["filings"]
+        past = check.reference()["background"]
         filed = {"through": "2025-09-25", "stocks": {"T01": {"cik": 7, "late": "2025-09-02"}}}
         calm = self.look(bars=self.calm(), filed=filed)["signs"][0]
         wild = next(s for s in self.look(bars=self.calm(price=1.6), filed=filed)["signs"] if s["sign"] == "late")
@@ -107,6 +113,41 @@ class CheckTests(unittest.TestCase):
             bars.loc[bars.index[-1 - back], "Stock Splits"] = ratio
             self.assertEqual(self.look(bars=bars)["merged"], expected, (back, ratio))
         self.assertFalse(self.look(bars=self.calm())["merged"])
+
+    def test_two_warnings_from_the_past_are_counted_together_and_two_filings_once(self):
+        past = check.reference()["background"]
+        both = {"through": "2025-09-25", "stocks": {"T01": {"cik": 7, "registered": "2025-09-02", "late": "2025-09-03"}}}
+        for words, filed, held in (({}, both, 1), ({"new": "New"}, None, 1), ({"new": "New"}, both, 2), ({"new": "New", "lost_90": "Lost", "doubled_before": "Did"}, both, 2)):
+            with patch.object(check.background, "signs", return_value={"T01": words}), \
+                    patch.object(forward, "_rank_columns", return_value=pd.DataFrame({"boosted": [.25]}, index=["T01"])):
+                found = self.look(bars=self.calm(), filed=filed)
+            self.assertEqual((found["similar_past"], found["similar"]), (held, past["estimates"][held - 1][2]))
+            self.assertEqual({s["sign"]: s["fell"] for s in found["signs"]},
+                             {name: past["signs"][name]["calm"]["fell"] for name in (*words, *(("registered", "late") if filed else ()))})
+        with patch.object(check.background, "signs", return_value={}):
+            found = self.look(bars=self.calm())
+        self.assertNotIn("similar_past", found)
+        self.assertIn("past year was not checked", check.text(found))
+
+    def test_a_recent_listing_is_named_with_its_month_and_its_own_record(self):
+        bars = self.calm()
+        found = self.look(bars=bars[bars.date >= SESSIONS[DAY - 80]], model=False)
+        self.assertEqual([(s["sign"], s["text"]) for s in found["signs"]], [("new", f"Only started trading in {SESSIONS[DAY - 80]:%B %Y}")])
+        self.assertEqual(found["signs"][0]["fell"], check.reference()["background"]["signs"]["new"]["calm"]["fell"])
+        self.assertNotIn("not checked", check.text(found).replace("Its SEC filings were not checked.", ""))
+
+    def test_a_warning_from_the_past_raises_the_risk_of_calm_stocks_step_by_step(self):
+        past = check.reference()
+        for at in range(5):
+            none, one, two = past["estimates"][at], *(row[at] for row in past["background"]["estimates"])
+            self.assertLess(none["fell"], one["fell"])
+            self.assertLess(one["fell"], two["fell"])
+        for name, rates in past["background"]["signs"].items():
+            self.assertGreater(rates["calm"]["fell"], 1.3 * past["background"]["calm"]["fell"], name)
+
+    def test_a_stop_in_trading_comes_first(self):
+        found = self.look(bars=self.calm()) | {"halt": {"since": "2025-09-02", "why": "The SEC suspended trading in it"}}
+        self.assertTrue(check.text(found).splitlines()[1].startswith("TRADING IS STOPPED. The SEC suspended trading in it on 2025-09-02."))
 
     def test_unchecked_filings_are_said_plainly(self):
         filed = {"through": "2025-09-25", "stocks": {"T01": {"cik": 7}}}

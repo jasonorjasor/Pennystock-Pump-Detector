@@ -77,12 +77,12 @@ def _log_model_picks(workspace, attempts=3):
     # The page rates every stock from the prices just downloaded. A rerun of a logged session has only a few of them.
     if backed_up and "bars" in kept and status["state"] != "already_logged":
         try:
-            from . import page, sec
+            from . import page
             from .calendar import completed_session
             from .discovery import read_registry
-            day, folder = completed_session(), sec.beside(workspace)
-            status["filings"] = sec.update(day, folder)
-            status["page"] = page.save(kept["bars"], kept["names"], forward.load(), read_registry(workspace), filed=sec.recent(day, folder))
+            added, told = page.extras(kept["bars"], completed_session(), workspace)
+            status |= told
+            status["page"] = page.save(kept["bars"], kept["names"], forward.load(), read_registry(workspace), **added)
         except Exception as exc:
             status["page"] = f"failed ({type(exc).__name__}: {exc})"
     if backed_up:

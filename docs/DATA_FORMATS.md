@@ -94,7 +94,11 @@ The first two files are rewritten every trading day. `trades.json` changes only 
 
 `doubling` is the line on the first screen: the middle stock's price on each day around a doubling (`path`), how many stocks it covers, and how often they were lower after `hold` sessions. `pitch` marks the signs a promoter would show you, such as a big rise.
 
-`cik` is the company's number at the SEC. A stock without one had no filings checked. `similar_filing` means `fell` and `higher` count only past days that also had such a filing. `filings_through` is the last date covered, or `null` when filings were not used.
+`cik` is the company's number at the SEC. A stock without one had no filings checked. `year` means its past year of prices was looked at. `similar_past` is how many warnings its past and filings hold, with 2 for two or more. It means `fell` and `higher` count only past days that also had as many. `filings_through` is the last date covered, or `null` when filings were not used.
+
+`halts` holds the time Nasdaq's list of trading stops was read, and for each stopped stock the day it began (`since`) and the reason (`why`). It is `null` when the list could not be read.
+
+`runs/ratings/year.parquet` keeps a year of Yahoo's prices for the signs that need them. The page's server does not serve it. If it is deleted, the next run downloads it again.
 
 ### SEC filings
 

@@ -9,10 +9,20 @@ import pandas as pd
 from .sources import USER_AGENT, SourceError, iso
 
 FEED = "https://www.nasdaqtrader.com/rss.aspx?feed=tradehalts&haltdate={day:%m%d%Y}"
+NOW = "https://www.nasdaqtrader.com/rss.aspx?feed=tradehalts"  # Today, and every halt still in force.
 SPACING = 61
 NS = "{http://www.nasdaqtrader.com/}"
 # Codes from nasdaqtrader.com/Trader.aspx?id=TradeHaltCodes
 VOLATILITY = {"LUDP", "LUDS", "M"}
+# Halts that can last. Pauses of a few minutes and new listings are left out.
+WHY = {"H10": "The SEC suspended trading in it",
+       "T12": "The exchange stopped trading in it and asked the company for more information",
+       "H4": "The exchange stopped trading in it because the company broke its listing rules",
+       "H9": "The exchange stopped trading in it because the company is behind on its required reports",
+       "H11": "Trading in it was stopped for regulatory reasons",
+       "T6": "The exchange stopped trading in it because of extraordinary market activity",
+       "T1": "Trading in it was stopped until the company releases news",
+       "T2": "Trading in it was stopped while the company releases news"}
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS halts (
@@ -50,6 +60,25 @@ def fetch(day):
             return parse(response.read())
     except OSError as exc:
         raise SourceError(f"{type(exc).__name__}: {exc}") from exc
+
+
+def stopped(rows):
+    """{ticker: {"since": day, "why": words}} for stocks whose latest halt has no end yet."""
+    latest = {}
+    for row in sorted(rows, key=lambda r: (r["day"], r["time"])):
+        latest[row["ticker"]] = row
+    return {t: {"since": r["day"], "why": WHY[r["reason"]]} for t, r in sorted(latest.items()) if r["reason"] in WHY and not r["resumed_day"]}
+
+
+def current(get=None):
+    """Stocks nobody can trade right now, or None if the list could not be read. Ask at most once a minute."""
+    try:
+        if get:
+            return stopped(parse(get()))
+        with urlopen(Request(NOW, headers={"User-Agent": USER_AGENT}), timeout=30) as response:
+            return stopped(parse(response.read()))
+    except (OSError, SourceError, ValueError, IndexError):
+        return None
 
 
 def evidence(store, panel):

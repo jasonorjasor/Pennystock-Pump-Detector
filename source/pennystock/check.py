@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from . import doubling, sec
+from . import background, doubling, sec
 from .calendar import completed_session, sessions_between
 from .lab import MARKET_DIR, events, forward, market
 from .pipeline import validate_ticker
@@ -48,11 +48,12 @@ SIGNS = {
 PITCH = {"run_up", "jump"}  # The signs a promoter would show off.
 
 # Filings with the SEC, tested in `lab/filings.py`. The risk hardly fades with age, hence the note.
+# Three signs from the past year, tested in `lab/past.py`, are worded in `background.py`.
 FILED = {
     "registered": "Filed to put more shares up for sale ({})",
     "late": "Told the SEC a financial report would be late ({})",
 }
-FILED_NOTE = "This marks a riskier kind of company, not a fall about to happen."
+NOTE = "Signs from its past and its filings mark a riskier kind of stock, not a fall about to happen."
 AGAINST = {"listing": "other stocks in the same months", "calm": "other stocks whose price looked calm"}
 
 
@@ -81,19 +82,28 @@ def build_reference(folder=MARKET_DIR, workspace=DEFAULT_WORKSPACE, path=REFEREN
     listed = days.merge(flags.assign(session=pd.to_datetime(flags.as_of)), on=["ticker", "session"])
     flagged = listed.listing_deficiency.astype(bool)
     result["listing"] = _rate(listed[flagged]) | {"others_fell": _rate(listed[~flagged])["fell"], "first": str(listed.session.min().date())}
-    result["filings"] = _filing_rates(days, folder) if (Path(folder) / "filings").exists() else reference()["filings"]
+    ready = (Path(folder) / "filings").exists() and (Path(folder) / "earlier").exists()
+    result["background"] = _background_rates(days, folder) if ready else reference()["background"]
     result["doubling"] = doubling.build(days, _run_up(days), folder, trades)
     save_json(path, result)
     return {"state": "complete", "days": len(days), "path": str(path)}
 
 
-def _filing_rates(days, folder):
-    """The model saw prices only, so days with a filing get their own counts, for each sign and each estimate."""
-    from .lab import filings
-    days = filings.attach(days.assign(calm=np.logical_and.reduce([reached == 0 for reached in steps(days).values()])), filings.load(folder))
-    filed, bins = days[list(FILED)].any(axis=1), np.digitize(days.boosted, ESTIMATES[1:-1])
-    return {"calm": _rate(days[days.calm]), "estimates": [_rate(days[filed & (bins == i)]) for i in range(len(ESTIMATES) - 1)],
-            "signs": {name: {"calm": _rate(days[days[name] & days.calm]), "with_price_signs": _rate(days[days[name] & ~days.calm])} for name in FILED}}
+def _how_many(signs):
+    """How many separate warnings a stock's background holds. Two filings of the kinds used count once."""
+    return sum(name in signs for name in background.SIGNS) + any(name in signs for name in FILED)
+
+
+def _background_rates(days, folder):
+    """The model sees recent prices only, so days with a warning in the stock's past or filings get their own counts."""
+    from .lab import filings, past
+    days = days.assign(calm=np.logical_and.reduce([reached == 0 for reached in steps(days).values()]))
+    days = past.attach(days, past.history(folder), filings.load(folder))
+    names = (*background.SIGNS, *FILED)
+    held, bins = days[list(background.SIGNS)].sum(axis=1) + days[list(FILED)].any(axis=1), np.digitize(days.boosted, ESTIMATES[1:-1])
+    return {"calm": _rate(days[days.calm]),
+            "estimates": [[_rate(days[(held.clip(upper=2) == n) & (bins == i)]) for i in range(len(ESTIMATES) - 1)] for n in (1, 2)],
+            "signs": {name: {"calm": _rate(days[days[name] & days.calm]), "with_price_signs": _rate(days[days[name] & ~days.calm])} for name in names}}
 
 
 def reference():
@@ -106,21 +116,20 @@ def listings(workspace=DEFAULT_WORKSPACE):
     return {r["symbol"]: r for r in read_registry(workspace)["identities"]}
 
 
-def _filing_signs(ticker, filed, past, calm):
-    """A filing's record depends on whether the price already warns, so the matching one is quoted."""
-    own, found = filed["stocks"].get(ticker, {}), []
-    for name, words in FILED.items():
-        if name in own:
-            date, rate = pd.Timestamp(own[name]), past["signs"][name]["calm" if calm else "with_price_signs"]
-            compared = {"others_fell": past["calm"]["fell"], "against": AGAINST["calm"]} if calm else {}
-            found.append({"sign": name, "text": words.format(f"{date:%B} {date.day}"), "note": FILED_NOTE} | rate | compared)
-    return found
+def _background_signs(ticker, filed, histories, past, calm):
+    """A background sign's record depends on whether the price already warns, so the matching one is quoted."""
+    own = filed["stocks"].get(ticker, {}) if filed else {}
+    dates = {name: pd.Timestamp(own[name]) for name in FILED if name in own}
+    said = histories.get(ticker, {}) | {name: FILED[name].format(f"{date:%B} {date.day}") for name, date in dates.items()}
+    compared = {"others_fell": past["calm"]["fell"], "against": AGAINST["calm"]} if calm else {}
+    return [{"sign": name, "text": text, "note": NOTE} | past["signs"][name]["calm" if calm else "with_price_signs"] | compared for name, text in said.items()]
 
 
-def check_many(tickers, bars, model=None, listed=None, now=None, filed=None):
+def check_many(tickers, bars, model=None, listed=None, now=None, filed=None, year=None):
     """{ticker: what stands out on its latest finished trading day}, from prices already downloaded.
 
     `filed` is what `sec.recent` returns. A stock without a `cik` in the answer had no filings checked.
+    `year` holds a year of prices. Stocks marked `year` in the answer had that year looked at.
     """
     past, day = reference(), completed_session(now=now)
     found = {}
@@ -144,6 +153,7 @@ def check_many(tickers, bars, model=None, listed=None, now=None, filed=None):
     if last.empty:
         return found
     estimates = forward._rank_columns(last, model).boosted if model is not None else None
+    histories = background.signs(last, year, day) if year is not None else {}
     for name, reached in steps(last).items():
         measure, _, words = SIGNS[name]
         for ticker, value, step in zip(last.index, measure(last), reached):
@@ -156,10 +166,12 @@ def check_many(tickers, bars, model=None, listed=None, now=None, filed=None):
         if len(behind) > OLDEST:
             result |= {"state": "old_prices", "signs": []}
             continue
-        filing_signs = _filing_signs(ticker, filed, past["filings"], calm=not result["signs"]) if filed else []
+        older_signs = _background_signs(ticker, filed, histories, past["background"], calm=not result["signs"])
+        if ticker in histories:
+            result["year"] = True
         if listing and listing["listing_deficiency"]:
             result["signs"].append({"sign": "listing", "text": "The exchange lists it as not meeting its rules", "against": AGAINST["listing"]} | past["listing"])
-        result["signs"] += filing_signs
+        result["signs"] += older_signs
         result["signs"].sort(key=lambda s: -s["fell"])
         reason = "price" if price > events.MAX_PRICE else "volume" if dollars < events.MIN_DOLLAR_VOLUME else \
             "listing" if result["on_exchange"] is False else None
@@ -171,9 +183,13 @@ def check_many(tickers, bars, model=None, listed=None, now=None, filed=None):
             result["estimate"] = judged = float(estimates[ticker])
             at = int(np.digitize(judged, ESTIMATES[1:-1]))
             result["similar"] = past["estimates"][at]
-            if filing_signs:
-                result |= {"similar": past["filings"]["estimates"][at], "similar_filing": True}
-                judged = max(judged, result["similar"]["fell"])
+            if older_signs:
+                held = min(_how_many({s["sign"] for s in older_signs}), 2)
+                counted = past["background"]["estimates"][held - 1][at]
+                # Among the riskiest stocks the past adds nothing, and a warning must never lower a count.
+                if counted["fell"] > result["similar"]["fell"]:
+                    result |= {"similar": counted, "similar_past": held}
+                judged = max(judged, counted["fell"])
         else:
             # Without the model, the strongest single sign decides.
             judged = max((s["fell"] for s in result["signs"]), default=0)
@@ -187,8 +203,9 @@ def check(ticker, model=None, listed=None, now=None, fetch=market.fetch_bars, fi
     ticker = ticker.strip().lstrip("$").upper()
     validate_ticker(ticker)
     day = completed_session(now=now)
-    bars, _ = fetch([ticker], str((day - forward.HISTORY).date()), str((day + pd.Timedelta(days=1)).date()), sleep=lambda seconds: None)
-    return check_many([ticker], bars, model, listed, now, filed)[ticker]
+    year, _ = fetch([ticker], str((day - background.KEPT).date()), str((day + pd.Timedelta(days=1)).date()), sleep=lambda seconds: None)
+    bars = year[year.date >= day - forward.HISTORY].reset_index(drop=True) if len(year) else year
+    return check_many([ticker], bars, model, listed, now, filed, year if len(year) else None)[ticker]
 
 
 def tools():
@@ -197,7 +214,9 @@ def tools():
 
 
 def look_up(ticker):
-    return check(ticker, *tools(), filed=sec.recent(completed_session(), sec.beside()))
+    from .page import saved_halts
+    result = check(ticker, *tools(), filed=sec.recent(completed_session(), sec.beside()))
+    return result | {"halt": saved_halts().get(result["ticker"])}
 
 
 def message(result):
@@ -213,7 +232,7 @@ def message(result):
         return f"{name} {OUTSIDE[result['reason']]}. This check was not tested on stocks like that, so it gives no rating."
     overall = f"For penny stocks overall it is {result['usual']:.0%}."
     if result["similar"]:
-        also = " and had a filing like this" if result.get("similar_filing") else ""
+        also = {0: "", 1: " and had a warning in their past or filings", 2: " and had two or more warnings in their past or filings"}[result.get("similar_past", 0)]
         return f"Stocks that looked like {name}{also} fell sharply {result['similar']['fell']:.0%} of the time. {overall}"
     if result["signs"]:
         return f"Its strongest sign was followed by a sharp fall {result['signs'][0]['fell']:.0%} of the time. {overall}"
@@ -223,6 +242,8 @@ def message(result):
 def text(result):
     """The whole answer for a terminal."""
     lines = [f"{result['ticker']}  {result['company'] or ''}".rstrip()]
+    if halt := result.get("halt"):
+        lines.append(f"TRADING IS STOPPED. {halt['why']} on {halt['since']}. Until it starts again, nobody can sell it on an exchange.")
     if result["state"] == "checked":
         lines.append(f"{result['level'].upper()} (prices through {result['session']})")
     lines.append(message(result))
@@ -232,4 +253,6 @@ def text(result):
         lines.append(f"No complete prices yet for: {', '.join(result['missing'])}")
     if rated and "cik" not in result:
         lines.append("Its SEC filings were not checked.")
+    if rated and "year" not in result:
+        lines.append("Its past year was not checked.")
     return "\n".join([*lines, "This is not financial advice, and no warning signs does not mean safe."])

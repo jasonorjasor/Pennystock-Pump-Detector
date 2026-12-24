@@ -28,6 +28,13 @@ const ratings: Ratings = {
   past: { days: 272034, stocks: 1954, first: "2025-07-01", last: "2026-12-08" },
   riskiest: ["PUMP"],
   filings_through: "2026-12-21",
+  halts: {
+    checked: "2026-12-22T22:05+00:00",
+    stopped: {
+      STUCK: { since: "2026-12-14", why: "The SEC suspended trading in it" },
+      AAPL: { since: "2026-12-22", why: "Trading in it was stopped until the company releases news" },
+    },
+  },
   stocks: {
     PUMP: {
       company: "Pump Labs, Inc. - Class A Common Stock",
@@ -67,7 +74,8 @@ const ratings: Ratings = {
       fell: 0.2481,
       higher: 0.3404,
       cik: 1234567,
-      similar_filing: true,
+      year: true,
+      similar_past: 1,
       signs: [
         "Filed to put more shares up for sale (November 9)",
         "Told the SEC a financial report would be late (November 16)",
@@ -76,8 +84,15 @@ const ratings: Ratings = {
         fell: 0.2965,
         usual: 0.1279,
         against: "other stocks whose price looked calm",
-        note: "This marks a riskier kind of company, not a fall about to happen.",
+        note: "Signs from its past and its filings mark a riskier kind of stock, not a fall about to happen.",
       })),
+    },
+    STUCK: {
+      company: "Stuck Holdings Ltd - Ordinary Shares",
+      state: "old_prices",
+      session: "2026-12-14",
+      message: "The last complete prices for STUCK are from 2026-12-14. It may be halted or delisted.",
+      signs: [],
     },
     BARE: {
       company: "Bare Corp.",
@@ -231,7 +246,7 @@ test("the questions can be copied, and a refusal is not called a success", async
 
 test("a filing is counted, dated, explained once and linked", async () => {
   await search("FILER");
-  await screen.findByText(/That counts only stocks that also had a filing like this one's/);
+  await screen.findByText(/That counts only stocks that also had a warning in their past or filings/);
   screen.getByRole("heading", { name: "What stands out" });
   expect(
     document
@@ -250,7 +265,62 @@ test("filings that were not checked are never passed over in silence", async () 
   await search("CALM");
   await screen.findByText(/Its SEC filings were not checked\./);
   expect(screen.queryByRole("link", { name: "Read its SEC filings" })).toBeNull();
-  expect(screen.queryByText(/no recent filing/)).toBeNull();
+  screen.getByText(/Its past year was not checked\./);
+  expect(screen.queryByText(/nothing in its/)).toBeNull();
+});
+
+test("what was looked at is named when nothing was found", async () => {
+  const calm = { ...ratings.stocks.CALM, year: true };
+  answer({ "data/ratings.json": { ...ratings, stocks: { CALM: calm } } });
+  await search("CALM");
+  await screen.findByText(/ordinary, and nothing in its past year matches what this check looks for\./);
+  cleanup();
+  window.history.replaceState(null, "", "/");
+  answer({ "data/ratings.json": { ...ratings, stocks: { CALM: { ...calm, cik: 7, similar_past: 2 } } } });
+  await search("CALM");
+  await screen.findByText(/nothing in its past year or recent filings matches/);
+  screen.getByText(/also had two or more warnings in their past or filings/);
+});
+
+test("a stock nobody can sell says so before anything else", async () => {
+  await search("STUCK");
+  await screen.findByRole("heading", { level: 1, name: "Trading in STUCK is stopped." });
+  screen.getByText("The SEC suspended trading in it on December 14.");
+  screen.getByText(/nobody who owns it can sell it on an exchange\. This was still true on December 22/);
+  expect(document.title).toBe("STUCK: trading is stopped");
+  expect(screen.queryByText(/may be halted/)).toBeNull();
+  cleanup();
+  // The same for a rated stock, whose rating stays, and for one this check does not cover.
+  window.history.replaceState(null, "", "/");
+  const stopped = { PUMP: { since: "2026-12-22", why: "The exchange stopped trading in it" } };
+  const message = "Stocks that looked like PUMP fell sharply 68% of the time.";
+  answer({
+    "data/ratings.json": {
+      ...ratings,
+      halts: { checked: "2026-12-22T22:05+00:00", stopped },
+      stocks: { PUMP: { ...ratings.stocks.PUMP, message } },
+    },
+  });
+  await search("PUMP");
+  await screen.findByRole("heading", { level: 1, name: "Trading in PUMP is stopped." });
+  screen.getByText(message);
+  cleanup();
+  answer({ "data/ratings.json": ratings });
+  window.history.replaceState(null, "", "/?stock=AAPL");
+  render(<App />);
+  await screen.findByRole("heading", { level: 1, name: "Trading in AAPL is stopped." });
+  screen.getByText("AAPL costs more than this check covers.");
+});
+
+test("a list of stopped stocks that could not be read is not taken for an empty one", async () => {
+  await search("CALM");
+  await screen.findByText(/Uses prices through/);
+  expect(screen.queryByText(/trading is stopped was not checked/)).toBeNull();
+  cleanup();
+  window.history.replaceState(null, "", "/");
+  answer({ "data/ratings.json": { ...ratings, halts: null } });
+  await search("CALM");
+  await screen.findByText(/Whether trading is stopped was not checked\./);
 });
 
 test("the line can be read with the keyboard and skips missing days", async () => {

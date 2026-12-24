@@ -294,7 +294,7 @@ The test uses only days when the price shows no warning sign, because that is wh
 
 ### 31. Give stocks with a filing their own numbers
 
-**Choice.** The two filings that passed are on the stock check. A stock with one is compared only with past days that also had one, and its rating can go up because of it, never down.
+**Choice.** The two filings that passed are on the stock check. A stock with one is compared only with past days that also had one, and its rating can go up because of it, never down. Decision 34 later added three signs from a stock's past, which are counted the same way.
 
 **Why not just list the filing.** The model sees prices only. Among the stocks it rated calmest, 7% fell sharply, but 18% did when they had one of these filings. In the next group it was 16% and 25%. A headline of "7 of 100" above a filing warning would have been wrong.
 
@@ -337,6 +337,46 @@ The test uses only days when the price shows no warning sign, because that is wh
 **Two mistakes caught on the way.** An early sketch took prices from a table that skips days when a stock is above $5, which bent some of the lines. The code now uses full price histories, and stops if they disagree with the tested results. The same sketch also began with a flat line that was made up to look tidy. It now shows the 30 real days before.
 
 **Weak spot.** The game needs single stocks' prices from Yahoo, which may not be shared. The public demo uses made-up trades, and without the file the page has no game.
+
+### 34. Test what other tools show before adding it
+
+**Choice.** Paid tools and regulators point at several things this page did not show: recent foreign listings, repeated reverse splits, long collapses, insider sales. Seven of them were turned into signs and tested on the same 428,119 past days as the filings. The signs and the pass mark were committed first. Three passed and are now on the page.
+
+A calm day here has no warning sign of any kind on the page, because a new sign should add to what is already there. "Extra" compares similar days in the same month that the price-only model ranked about the same.
+
+| Sign | Fell sharply | Other calm days | Extra, in points (99.3% interval) | Passed |
+|---|---|---|---|---|
+| Lost 90% or more in a year | 28% | 12% | +12 (6 to 19) | Yes |
+| Started trading less than a year ago | 24% | 12% | +8 (4 to 13) | Yes |
+| Doubled within days earlier in the past year | 19% | 11% | +5 (2 to 8) | Yes |
+| Two or more reverse splits in two years | 24% | 12% | +10 (4 to 17) | No, too few stocks |
+| New, and files as a foreign company | 24% | 12% | +8 (2 to 14) | No, too few stocks |
+| Under $1 for a month | 18% | 12% | +1 (-3 to 4) | No, the model already sees it |
+| An insider planned a sale (Form 144) | 12% | 12% | -1 (-3 to 1) | No |
+
+**The two near misses.** The pass mark needs 30 stocks with the sign in every half-year. Repeated reverse splits had 24 in one of them, and foreign listings had 20. Both look bad, but the rule was written first and stays. New foreign companies did no worse than new companies in general.
+
+**How they change a rating.** Each past day now counts how many warnings its stock had from its past or its filings: none, one, or two and more. Among the stocks the model rated calmest, 7% fell sharply overall, 14% with one such warning and 19% with two. In the next group it was 16%, 20% and 29%. Among the riskiest stocks the past adds nothing, so there the page keeps the overall count. A rating can go up because of these signs, never down.
+
+**One definition.** The page and the test run the same code. On 4,148 real stocks across two dates, the page's method, which has only a year of prices, gave the same three signs as the full four-year history every time.
+
+**Where the year comes from.** The live test downloads 140 days of prices, and changing that would change the test. So a year is kept in one local file that each daily run extends. When a reverse split changes a stock's whole history, the older prices are rescaled to match. A stock whose year is missing is shown as not checked, never as new.
+
+**What was left out.** Short interest and borrow fees help people bet on a fall, which is not what this page is for, and the free data may not be reused. Over-the-counter promotion flags cover stocks this page does not rate.
+
+**Weak spot.** As in decision 31, the counts come from the same days that chose the signs. Cash running out and growing share counts, which the paid tools lead with, are still not covered.
+
+### 35. Say when a stock cannot be sold
+
+**Choice.** If trading in a stock is stopped, the page says so before anything else: who stopped it, since when, and that nobody can sell it on an exchange until it starts again.
+
+**Why.** On December 24, 2026 the page described one stock as already up 791% while Nasdaq had stopped trading in it six days earlier. For someone who owns it, or is being told to buy it, nothing else matters as much. No test was needed, because this is a fact and not a prediction.
+
+**What counts.** Only stops that can last, such as an SEC suspension or Nasdaq asking a company for more information, and only while no end is listed. Five-minute pauses are left out, because the price swing that caused them is already a sign.
+
+**When it cannot be read.** The list is asked for once in each daily run and the page shows the time. If the request fails, the page says it was not checked. It never reuses an old list, because a stock may have started trading again.
+
+**Weak spot.** A stop that begins after the daily run is missing until the next one.
 
 ## Hard questions
 

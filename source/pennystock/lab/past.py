@@ -41,32 +41,47 @@ def history(folder=MARKET_DIR):
     return pd.concat([market.load(Path(folder) / "earlier"), market.load(folder)], ignore_index=True)
 
 
-def attach(days, long, filed):
-    """Add one column per sign, using only what was known at each session's close."""
-    base, opened = days.ticker.str.split("~").str[0], long.date.min() + pd.Timedelta(days=7)
+def price_signs(days, long, opened=None):
+    """Add one column per price sign, using only what was known at each session's close.
+
+    `opened` is the first date the prices could have had, one for each ticker if they differ. A stock
+    whose prices start later than that is new. Four more columns hold the numbers behind the signs:
+    `listed`, `year` (price against a year ago), `doubled_on` and `since` (change from that day to now).
+    """
+    base = days.ticker.str.split("~").str[0]
+    opened = base.map(opened) if isinstance(opened, pd.Series) else long.date.min()
     long = long[long.ticker.isin(base.unique())]
     # `repair` renames prices it cannot join up, but the company and its splits stay the same.
-    first = long.groupby("ticker").date.min()
+    listed = base.map(long.groupby("ticker").date.min())
     merged = long[long["Stock Splits"].gt(0) & long["Stock Splits"].lt(1)].assign(one=1.0)
     m = events.matrices(events.repair(long)[0])
-    grid, close = m["Close"].index, m["Close"]
-    merges = merged.pivot_table(index="date", columns="ticker", values="one", aggfunc="max").reindex(index=grid, columns=base.unique()).fillna(0).rolling(2 * YEAR, min_periods=1).sum()
-    held = close.ffill(limit=5)
-    doubled = (close / close.shift(6)).ge(2).astype(float).rolling(YEAR - MONTH, min_periods=1).max().shift(MONTH + 1)
-    under = m["traded"].ffill(limit=5).lt(1).astype(float).rolling(RECENT).sum()
+    grid, close, held = m["Close"].index, m["Close"], m["Close"].ffill(limit=5)
     row = grid.get_indexer(days.session)
 
-    def at(table, names):
+    def at(table, names, rows=row):
         column = table.columns.get_indexer(names)
-        return np.where((row >= 0) & (column >= 0), table.to_numpy(float)[row, column], np.nan)
+        found = (rows >= 0) & (column >= 0)
+        return np.where(found, table.to_numpy(float)[np.where(found, rows, 0), np.where(found, column, 0)], np.nan) if len(table.columns) else np.full(len(names), np.nan)
 
-    listed = base.map(first)
-    age = row - grid.searchsorted(listed)
-    out = days.assign(new=(age < YEAR) & (listed > opened).to_numpy(), merged_twice=at(merges, base) >= 2,
-                      lost_90=at(held / held.shift(YEAR), days.ticker) <= .1, doubled_before=at(doubled, days.ticker) == 1,
-                      under_dollar=at(under, days.ticker) == RECENT)
+    merges = merged.pivot_table(index="date", columns="ticker", values="one", aggfunc="max").reindex(grid).fillna(0).rolling(2 * YEAR, min_periods=1).sum()
+    # The row of the latest doubling, as it was known a month later.
+    rows = close.mul(0).add(np.arange(len(grid)), axis=0)
+    last = at(rows.where(close / close.shift(6) >= 2).ffill().shift(MONTH + 1), days.ticker)
+    doubled = row - last <= YEAR
+    then = np.where(doubled, last, -1).astype(int)
+    now = at(held, days.ticker)
+    under = m["traded"].ffill(limit=5).lt(1).astype(float).rolling(RECENT).sum()
+    out = days.assign(listed=listed, year=now / at(held.shift(YEAR), days.ticker), since=now / at(held, days.ticker, then) - 1,
+                      doubled_on=np.where(doubled, grid.to_numpy()[then], np.datetime64("NaT")))
+    return out.assign(new=(row - grid.searchsorted(listed) < YEAR) & (listed > opened + pd.Timedelta(days=7)).to_numpy(), doubled_before=doubled,
+                      lost_90=out.year <= .1, merged_twice=at(merges, base) >= 2, under_dollar=at(under, days.ticker) == RECENT)
+
+
+def attach(days, long, filed):
+    """Every sign, from prices and filings."""
+    out = price_signs(days, long).drop(columns=["listed", "year", "since", "doubled_on"])
     own = {name: filings.SIGNS[name] for name in SHOWN}
-    out = filings.attach(out, filed, signs=own | {"insiders": (("144",), RECENT, 1), "foreign": (FOREIGN, len(grid) * 2, 1)})
+    out = filings.attach(out, filed, signs=own | {"insiders": (("144",), RECENT, 1), "foreign": (FOREIGN, 10_000, 1)})
     return out.assign(new_foreign=out.new & out.foreign)
 
 

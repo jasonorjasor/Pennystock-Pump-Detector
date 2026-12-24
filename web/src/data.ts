@@ -25,8 +25,10 @@ export interface Stock {
   higher?: number;
   /** The company's number at the SEC. Without one, its filings were not checked. Made-up companies have 0. */
   cik?: number;
-  /** `fell` and `higher` count only past days that also had such a filing. */
-  similar_filing?: boolean;
+  /** Its past year of prices was looked at. */
+  year?: boolean;
+  /** Warnings in its past or filings, 2 meaning two or more. `fell` and `higher` count only days with as many. */
+  similar_past?: 1 | 2;
   /** Shares were merged during the chart, so its older prices are not what people paid. */
   merged?: boolean;
   signs: Sign[];
@@ -49,6 +51,12 @@ export interface Doubling {
   runs_lost: number;
 }
 
+/** A stock nobody can trade right now. */
+export interface Halt {
+  since: string;
+  why: string;
+}
+
 export interface Ratings {
   /** Set only in `web/demo`, whose companies are made up. */
   demo?: boolean;
@@ -60,6 +68,8 @@ export interface Ratings {
   riskiest: string[];
   /** Last date of the SEC filings used, or null when none were. */
   filings_through: string | null;
+  /** Trading stops still in force when the list was read, or null when it could not be. */
+  halts: { checked: string; stopped: Record<string, Halt> } | null;
   stocks: Record<string, Stock>;
   /** Listed securities the check leaves out: company name, and a key of `reasons`. */
   others: Record<string, [string, string]>;
@@ -91,8 +101,8 @@ export interface Match {
 }
 
 export type Found =
-  | { kind: "stock"; ticker: string; stock: Stock }
-  | { kind: "other"; ticker: string; company: string; reason: string }
+  | { kind: "stock"; ticker: string; stock: Stock; halt?: Halt }
+  | { kind: "other"; ticker: string; company: string; reason: string; halt?: Halt }
   | { kind: "matches"; typed: string; matches: Match[] }
   | { kind: "unknown"; typed: string };
 
@@ -125,11 +135,13 @@ export function suggest(ratings: Ratings, typed: string, limit = 8): Match[] {
 
 export function find(ratings: Ratings, typed: string): Found {
   const ticker = clean(typed);
+  const stops = ratings.halts?.stopped ?? {};
+  const halt = Object.hasOwn(stops, ticker) ? stops[ticker] : undefined;
   const stock = Object.hasOwn(ratings.stocks, ticker) ? ratings.stocks[ticker] : undefined;
-  if (stock) return { kind: "stock", ticker, stock: { ...stock, company: plain(stock.company) } };
+  if (stock) return { kind: "stock", ticker, stock: { ...stock, company: plain(stock.company) }, halt };
   const other = Object.hasOwn(ratings.others, ticker) ? ratings.others[ticker] : undefined;
   if (other)
-    return { kind: "other", ticker, company: plain(other[0]), reason: ratings.reasons[other[1]] ?? "" };
+    return { kind: "other", ticker, company: plain(other[0]), reason: ratings.reasons[other[1]] ?? "", halt };
   const matches = suggest(ratings, typed);
   return matches.length ? { kind: "matches", typed: ticker, matches } : { kind: "unknown", typed: ticker };
 }

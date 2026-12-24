@@ -13,7 +13,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "source"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from pennystock import check, cli, doubling, page
+from pennystock import background, check, cli, doubling, page
 from pennystock.lab import backup, events, forward, market
 from test_forward import CUT, DAY, close_of
 from test_lab import SESSIONS, history
@@ -39,13 +39,13 @@ class PageTests(unittest.TestCase):
         forward.freeze(cls.root / "frozen", cls.root)
         cls.model = forward.load(cls.root / "frozen")
 
-    def save(self, folder, bars=None, at=DAY, state=None, filed=None):
-        page.save(self.long if bars is None else bars, NAMES, self.model, state or registry(), self.root / folder, now=close_of(at), filed=filed)
+    def save(self, folder, bars=None, at=DAY, state=None, **added):
+        page.save(self.long if bars is None else bars, NAMES, self.model, state or registry(), self.root / folder, now=close_of(at), **added)
         return [json.loads((self.root / folder / name).read_text(encoding="utf-8")) for name in page.FILES]
 
     def test_every_stock_gets_the_answer_the_single_check_gives(self):
         flagged = registry(flagged=["T03"])
-        ratings, chart = self.save("same", state=flagged)
+        ratings, chart = self.save("same", state=flagged, year=self.long)
         listed, checked = {r["symbol"]: r for r in flagged["identities"]}, 0
         for ticker in NAMES:
             def fetch(symbols, start, end, sleep=None):
@@ -59,6 +59,7 @@ class PageTests(unittest.TestCase):
         self.assertGreater(checked, 10)
         self.assertEqual(len(ratings["riskiest"]), 6)
         self.assertTrue(any(s["usual"] != ratings["usual"] for s in ratings["stocks"]["T03"]["signs"]))
+        self.assertTrue(all(s.get("year") for s in ratings["stocks"].values() if s["state"] == "checked"))
         self.assertEqual(chart["sessions"][-1], ratings["session"])
 
     def test_filings_reach_the_page_and_unchecked_stocks_have_no_company_number(self):
@@ -106,7 +107,8 @@ class PageTests(unittest.TestCase):
         with self.assertRaisesRegex(FileNotFoundError, "page --demo"):
             page.refresh(self.root / "nothing", self.root / "nowhere", fetch=None)
         filed = {"through": "2025-09-25", "stocks": {t: {"cik": 7, "registered": "2025-09-02"} for t in NAMES}}
-        real, demo = self.save("shape", filed=filed), [json.loads((page.DEMO / name).read_text(encoding="utf-8")) for name in page.FILES]
+        stopped = {"T01": {"since": "2025-09-02", "why": "The SEC suspended trading in it"}}
+        real, demo = self.save("shape", filed=filed, year=self.long, stopped=stopped), [json.loads((page.DEMO / name).read_text(encoding="utf-8")) for name in page.FILES]
         self.assertEqual(set(demo[0]), set(real[0]) | {"demo"})
         self.assertEqual(set(demo[1]), set(real[1]))
         allowed = {k for s in real[0]["stocks"].values() for k in s} | {"missing"}
@@ -114,11 +116,29 @@ class PageTests(unittest.TestCase):
             self.assertLessEqual(set(stock), allowed)
             self.assertEqual(len(demo[1]["closes"][ticker]), len(demo[1]["sessions"]))
         self.assertNotIn("safe", json.dumps(demo).lower())
+        self.assertEqual({k: type(v) for k, v in demo[0]["halts"].items()}, {k: type(v) for k, v in real[0]["halts"].items()})
+        self.assertEqual({frozenset(h) for h in demo[0]["halts"]["stopped"].values()}, {frozenset(stopped["T01"])})
         self.assertEqual(demo[0]["doubling"], check.reference()["doubling"])
         pretend = json.loads((page.DEMO / "trades.json").read_text(encoding="utf-8"))
         for trade in pretend["trades"]:
             self.assertRegex(trade["ticker"], "^MADE[A-Z]$")  # Longer than any real ticker.
             self.assertEqual((trade["path"][pretend["before"]], len(trade["path"])), (1, pretend["before"] + doubling.HOLD + 1))
+
+    def test_the_time_of_the_halt_list_is_kept_and_an_unread_one_is_unknown(self):
+        self.assertIsNone(self.save("unread")[0]["halts"])
+        ratings, _ = self.save("read", stopped={})
+        self.assertEqual(ratings["halts"], {"checked": close_of(DAY).isoformat(timespec="minutes"), "stopped": {}})
+        self.assertEqual(page.saved_halts(self.root / "unread"), {})
+
+    def test_losing_one_extra_never_costs_the_others(self):
+        workspace, day = self.root / "extras" / "workspace", SESSIONS[DAY]
+        with patch.object(page.halts, "current", return_value={"T01": {}}), patch.object(background, "update", side_effect=OSError("disk full")):
+            added, told = page.extras(self.long, day, workspace, self.root / "extras")
+        self.assertEqual((added["year"], added["stopped"], told["halts"], told["filings"]), (None, {"T01": {}}, 1, "not set up"))
+        self.assertIn("disk full", told["past_year"])
+        with patch.object(page.halts, "current", return_value=None):
+            added, told = page.extras(self.long, day, workspace, self.root / "extras", lambda *a: (self.long, []))
+        self.assertEqual((set(added["year"].ticker), added["stopped"], told["halts"]), (set(NAMES), None, "unavailable"))
 
     def test_only_a_rise_is_marked_as_the_part_a_promoter_shows(self):
         bars = self.long.copy()
@@ -153,7 +173,8 @@ class PageTests(unittest.TestCase):
                     patch.object(backup, "KEY_FILE", key if has_key else folder / "none"), patch.object(backup, "last_saved", return_value="2025-09-26"), \
                     patch.object(market, "fetch_bars", return_value=(self.long, [])), patch.object(forward, "log_picks", side_effect=log(state)), \
                     patch.object(forward, "load", return_value=self.model), patch("pennystock.discovery.read_registry", return_value=registry()), \
-                    patch.object(page, "save", side_effect=lambda *a, filed: saved.append(a) or {"state": "complete"}), \
+                    patch.object(page, "save", side_effect=lambda *a, **added: saved.append(a) or {"state": "complete"}), \
+                    patch.object(background, "update", return_value=self.long), patch.object(page.halts, "current", return_value={}), \
                     patch("urllib.request.urlopen", side_effect=lambda *a, **k: asked.append(a) or (_ for _ in ()).throw(URLError("offline"))):
                 status = cli._log_model_picks(workspace)
                 self.assertEqual((status["state"], len(saved)), (state, expected))
@@ -162,6 +183,7 @@ class PageTests(unittest.TestCase):
         with patch.object(forward, "FORWARD_DIR", self.root / "frozen"), patch.object(backup, "KEY_FILE", key), \
                 patch.object(backup, "last_saved", return_value="2025-09-26"), patch.object(market, "fetch_bars", return_value=(self.long, [])), \
                 patch.object(forward, "log_picks", side_effect=log("logged")), patch.object(page, "save", side_effect=OSError("disk full")), \
+                patch.object(background, "update", return_value=self.long), patch.object(page.halts, "current", return_value={}), \
                 patch.object(forward, "load", return_value=self.model), patch("pennystock.discovery.read_registry", return_value=registry()):
             status = cli._log_model_picks(workspace)
         self.assertEqual((status["state"], "disk full" in status["page"]), ("logged", True))
