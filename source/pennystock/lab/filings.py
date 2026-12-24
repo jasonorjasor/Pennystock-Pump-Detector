@@ -139,7 +139,7 @@ def _halves(days):
     return days.session.dt.year.astype(str) + np.where(days.session.dt.month <= 6, " first half", " second half")
 
 
-def _matched(quiet, name, group):
+def _matched(quiet, name, group, wide=WIDE):
     """Extra sharp falls on days with the sign, against similar quiet days without it.
 
     Tenths were too coarse: a made-up sign that only marked the jumpiest stocks passed.
@@ -147,11 +147,11 @@ def _matched(quiet, name, group):
     days = replicate.prepare(quiet.assign(alert=quiet[name], reversal=quiet.reversal.astype(float)))
     days["tenth"] = days.groupby("month")[group].rank(pct=True).mul(GROUPS).clip(upper=GROUPS - .001).astype(int)
     pairs = replicate.matched_excess(days)
-    ci, covered = replicate.widest(pairs, "excess", **WIDE), len(pairs) / max(int(days.alert.sum()), 1)
+    ci, covered = replicate.widest(pairs, "excess", **wide), len(pairs) / max(int(days.alert.sum()), 1)
     return {"gap": float(pairs.excess.mean()), "ci": ci, "days": len(pairs), "covered": covered, "above_zero": ci[0] > 0 and covered >= COVERED}
 
 
-def judge(days, name):
+def judge(days, name, wide=WIDE):
     """Measure one sign. `days` needs `quiet`, and `boosted` where the price-only model has an estimate."""
     quiet = days[days.quiet]
     with_sign, without = quiet[quiet[name]], quiet[~quiet[name]]
@@ -164,7 +164,7 @@ def judge(days, name):
                         "others_fell": float(without.reversal.mean())},
               "by_half": {k: {"fell": float(r["with"]), "others_fell": float(r["without"]), "stocks": 0 if np.isnan(r.stocks) else int(r.stocks)}
                           for k, r in halves.iterrows()},
-              "like_swings": _matched(quiet, name, "prior_volatility"), "like_model": _matched(quiet[quiet.boosted.notna()], name, "boosted")}
+              "like_swings": _matched(quiet, name, "prior_volatility", wide), "like_model": _matched(quiet[quiet.boosted.notna()], name, "boosted", wide)}
     passed = {"enough": bool(halves.stocks.fillna(0).min() >= STOCKS),
               "early": bool(result["quiet"]["fell"] >= RATIO * result["quiet"]["others_fell"] and (halves["with"] > halves["without"]).all()),
               "beyond_swings": result["like_swings"]["above_zero"], "beyond_model": result["like_model"]["above_zero"]}
