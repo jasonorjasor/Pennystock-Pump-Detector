@@ -358,13 +358,15 @@ A calm day here has no warning sign of any kind on the page, because a new sign 
 
 **How they change a rating.** Each past day now counts how many warnings its stock had from its past or its filings: none, one, or two and more. Among the stocks the model rated calmest, 7% fell sharply overall, 14% with one such warning and 19% with two. In the next group it was 16%, 20% and 29%. Among the riskiest stocks the past adds nothing, so there the page keeps the overall count. A rating can go up because of these signs, never down.
 
+**What it changed.** On December 24 prices, 62 of 763 rated stocks got a higher rating. Of the 406 that had shown no warning at all, 32 now show one. Four stocks with a filing went down a step, and that is a correction: their old count mixed in stocks that also had other warnings. Stocks with only a filing fell sharply 19.5% of the time in that group, the old count said 24.8%, and the new one says 19.7%.
+
 **One definition.** The page and the test run the same code. On 4,148 real stocks across two dates, the page's method, which has only a year of prices, gave the same three signs as the full four-year history every time.
 
 **Where the year comes from.** The live test downloads 140 days of prices, and changing that would change the test. So a year is kept in one local file that each daily run extends. When a reverse split changes a stock's whole history, the older prices are rescaled to match. A stock whose year is missing is shown as not checked, never as new.
 
 **What was left out.** Short interest and borrow fees help people bet on a fall, which is not what this page is for, and the free data may not be reused. Over-the-counter promotion flags cover stocks this page does not rate.
 
-**Weak spot.** As in decision 31, the counts come from the same days that chose the signs. Cash running out and growing share counts, which the paid tools lead with, are still not covered.
+**Weak spots.** As in decision 31, the counts come from the same days that chose the signs. Warnings are counted, not weighed: losing 90% in a year is the strongest, and a stock with only that one is understated by up to 8 points. The sign's own record is shown next to it. Cash running out and growing share counts, which the paid tools lead with, are still not covered.
 
 ### 35. Say when a stock cannot be sold
 
