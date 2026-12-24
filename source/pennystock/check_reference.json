@@ -152,5 +152,93 @@
     "higher": 0.2513,
     "others_fell": 0.2922,
     "first": "2026-09-10"
+  },
+  "filings": {
+    "calm": {
+      "days": 180689,
+      "stocks": 1640,
+      "fell": 0.1279,
+      "higher": 0.4381
+    },
+    "estimates": [
+      {
+        "days": 747,
+        "stocks": 108,
+        "fell": 0.1794,
+        "higher": 0.3548
+      },
+      {
+        "days": 3998,
+        "stocks": 317,
+        "fell": 0.2481,
+        "higher": 0.3404
+      },
+      {
+        "days": 5245,
+        "stocks": 415,
+        "fell": 0.352,
+        "higher": 0.3357
+      },
+      {
+        "days": 4370,
+        "stocks": 394,
+        "fell": 0.4247,
+        "higher": 0.3156
+      },
+      {
+        "days": 1985,
+        "stocks": 303,
+        "fell": 0.528,
+        "higher": 0.2872
+      },
+      {
+        "days": 1101,
+        "stocks": 244,
+        "fell": 0.5886,
+        "higher": 0.3025
+      },
+      {
+        "days": 682,
+        "stocks": 166,
+        "fell": 0.7038,
+        "higher": 0.2507
+      },
+      {
+        "days": 380,
+        "stocks": 92,
+        "fell": 0.8158,
+        "higher": 0.1763
+      }
+    ],
+    "signs": {
+      "registered": {
+        "calm": {
+          "days": 2850,
+          "stocks": 190,
+          "fell": 0.2965,
+          "higher": 0.3007
+        },
+        "with_price_signs": {
+          "days": 9282,
+          "stocks": 352,
+          "fell": 0.4623,
+          "higher": 0.2945
+        }
+      },
+      "late": {
+        "calm": {
+          "days": 2476,
+          "stocks": 132,
+          "fell": 0.2213,
+          "higher": 0.3994
+        },
+        "with_price_signs": {
+          "days": 4726,
+          "stocks": 211,
+          "fell": 0.4232,
+          "higher": 0.3388
+        }
+      }
+    }
   }
 }

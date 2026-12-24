@@ -29,12 +29,12 @@ class CheckTests(unittest.TestCase):
         forward.freeze(cls.root / "frozen", cls.root)
         cls.model = forward.load(cls.root / "frozen")
 
-    def look(self, ticker="T01", at=DAY, bars=None, model=True, listed=LISTED):
+    def look(self, ticker="T01", at=DAY, bars=None, model=True, listed=LISTED, filed=None):
         bars = self.long if bars is None else bars
 
         def fetch(symbols, start, end, sleep=None):
             return bars[bars.ticker.isin(symbols) & bars.date.ge(start) & bars.date.lt(end)].reset_index(drop=True), []
-        return check.check(ticker, self.model if model else None, listed, now=close_of(at), fetch=fetch)
+        return check.check(ticker, self.model if model else None, listed, now=close_of(at), fetch=fetch, filed=filed)
 
     def calm(self, **last):
         """A quiet $2 stock, with changes to its last day."""
@@ -77,6 +77,35 @@ class CheckTests(unittest.TestCase):
             found, clean = (self.look(bars=self.calm(), listed=x) for x in (flagged, LISTED))
         self.assertEqual((found["level"], [s["sign"] for s in found["signs"]]), ("Some warning signs", ["listing"]))
         self.assertEqual(clean["level"], "No warning signs found")
+
+    def test_a_filing_brings_its_own_past_counts_and_never_lowers_the_rating(self):
+        past = check.reference()
+        filed = {"through": "2025-09-25", "stocks": {"T01": {"cik": 7, "registered": "2025-09-02"}}}
+        for at, estimate in enumerate((.05, .15, .25, .35, .45, .55, .65, .75)):
+            with patch.object(forward, "_rank_columns", return_value=pd.DataFrame({"boosted": [estimate]}, index=["T01"])):
+                found, plain = (self.look(bars=self.calm(), filed=x) for x in (filed, None))
+            self.assertEqual((found["estimate"], found["similar"]), (estimate, past["filings"]["estimates"][at]))
+            self.assertGreater(found["similar"]["fell"], plain["similar"]["fell"])
+            order = [words for _, words in check.LEVELS][::-1]
+            order.insert(1, "Some warning signs")
+            self.assertGreater(order.index(found["level"]) + (estimate >= .2), order.index(plain["level"]))
+            self.assertIn("had a filing like this", check.message(found))
+        self.assertEqual([s["text"] for s in found["signs"]], ["Filed to put more shares up for sale (September 2)"])
+
+    def test_a_filing_is_compared_with_calm_stocks_only_when_the_price_is_calm(self):
+        past = check.reference()["filings"]
+        filed = {"through": "2025-09-25", "stocks": {"T01": {"cik": 7, "late": "2025-09-02"}}}
+        calm = self.look(bars=self.calm(), filed=filed)["signs"][0]
+        wild = next(s for s in self.look(bars=self.calm(price=1.6), filed=filed)["signs"] if s["sign"] == "late")
+        self.assertEqual((calm["fell"], calm["others_fell"]), (past["signs"]["late"]["calm"]["fell"], past["calm"]["fell"]))
+        self.assertEqual(wild["fell"], past["signs"]["late"]["with_price_signs"]["fell"])
+        self.assertNotIn("others_fell", wild)
+
+    def test_unchecked_filings_are_said_plainly(self):
+        filed = {"through": "2025-09-25", "stocks": {"T01": {"cik": 7}}}
+        self.assertNotIn("not checked", check.text(self.look(bars=self.calm(), filed=filed)))
+        for missing in (None, filed | {"stocks": {}}):
+            self.assertIn("SEC filings were not checked", check.text(self.look(bars=self.calm(), filed=missing)))
 
     def test_stocks_outside_the_tested_range_get_no_rating(self):
         dear, thin = self.calm(price=1.6), self.calm(price=1.6)

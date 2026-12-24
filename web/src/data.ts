@@ -6,6 +6,10 @@ export interface Sign {
   fell: number;
   /** The same share for the stocks it is compared with. */
   usual: number;
+  /** Who it is compared with, when that is not penny stocks overall. */
+  against?: string;
+  /** What the sign does and does not mean. */
+  note?: string;
 }
 
 export interface Stock {
@@ -17,6 +21,10 @@ export interface Stock {
   message: string;
   fell?: number;
   higher?: number;
+  /** The company's number at the SEC. Without one, its filings were not checked. Made-up companies have 0. */
+  cik?: number;
+  /** `fell` and `higher` count only past days that also had such a filing. */
+  similar_filing?: boolean;
   signs: Sign[];
 }
 
@@ -29,6 +37,8 @@ export interface Ratings {
   doubled: number;
   past: { days: number; stocks: number; first: string; last: string };
   riskiest: string[];
+  /** Last date of the SEC filings used, or null when none were. */
+  filings_through: string | null;
   stocks: Record<string, Stock>;
   /** Listed securities the check leaves out: company name, and a key of `reasons`. */
   others: Record<string, [string, string]>;

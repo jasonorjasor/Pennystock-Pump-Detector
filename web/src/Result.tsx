@@ -29,9 +29,8 @@ function Mark({ tone }: { tone: string }) {
   );
 }
 
-function SignRow({ sign, rated, overall }: { sign: Sign; rated: boolean; overall: number }) {
+function SignRow({ sign, rated }: { sign: Sign; rated: boolean }) {
   if (!rated) return <li>{sign.text}</li>;
-  const against = sign.usual === overall ? "penny stocks overall" : "other stocks in the same months";
   return (
     <li>
       <h4>{sign.text}</h4>
@@ -40,20 +39,27 @@ function SignRow({ sign, rated, overall }: { sign: Sign; rated: boolean; overall
         <span className="usual" style={{ left: `${sign.usual * 100}%` }} />
       </div>
       <p>
-        {outOf100(sign.fell)} of 100 fell sharply after this, against {outOf100(sign.usual)} for {against}.
+        {outOf100(sign.fell)} of 100 fell sharply after this, against {outOf100(sign.usual)} for{" "}
+        {sign.against ?? "penny stocks overall"}.
       </p>
     </li>
   );
 }
 
-function When({ stock }: { stock: Stock }) {
+function When({ stock, filings }: { stock: Stock; filings: string | null }) {
   if (!stock.session) return null;
   return (
     <p className="when">
       Uses prices through {day(stock.session)}.{" "}
       {stock.missing
         ? `Later prices were missing or incomplete (${stock.missing.map((d) => day(d, { weekday: undefined })).join(", ")}).`
-        : "If it is moving today, that is not included."}
+        : "If it is moving today, that is not included."}{" "}
+      {stock.cik !== undefined && filings
+        ? `Uses SEC filings through ${day(filings)}.`
+        : stock.state === "checked" && "Its SEC filings were not checked."}{" "}
+      {Boolean(stock.cik) && (
+        <a href={`https://www.sec.gov/edgar/browse/?CIK=${stock.cik}`}>Read its SEC filings</a>
+      )}
     </p>
   );
 }
@@ -71,7 +77,10 @@ function Rated({ ticker, stock, ratings }: { ticker: string; stock: Stock; ratin
       ) : (
         <>
           <div className="compare">
-            <Dots share={stock.fell} who={`stocks that looked like ${ticker}`} />
+            <Dots
+              share={stock.fell}
+              who={`stocks that looked like ${ticker}${stock.similar_filing ? " and had a filing like this" : ""}`}
+            />
             <Dots share={ratings.usual} who="penny stocks overall" />
           </div>
           <p className="lead">
@@ -82,7 +91,11 @@ function Rated({ ticker, stock, ratings }: { ticker: string; stock: Stock; ratin
       )}
       {level === "No warning signs found" && (
         <p className="lead">
-          This does not mean the stock is safe. It only means its recent price and volume look ordinary.
+          This does not mean the stock is safe. It only means its recent price and volume look ordinary
+          {stock.cik !== undefined
+            ? ", and it has no recent filing of the two kinds this check looks for"
+            : ""}
+          .
         </p>
       )}
     </>
@@ -133,6 +146,7 @@ export function Result({
     );
 
   const stock = found.kind === "stock" ? found.stock : undefined;
+  const notes = new Set(stock?.signs.flatMap((sign) => sign.note ?? []));
   const closes = prices?.closes[found.ticker];
   return (
     <section className="result" aria-labelledby={label}>
@@ -150,19 +164,14 @@ export function Result({
         ) : (
           <p className="lead">{stock.message}</p>
         ))}
-      {stock && <When stock={stock} />}
+      {stock && <When stock={stock} filings={ratings.filings_through} />}
       {stock && (stock.state === "checked" || stock.signs.length > 0) && (
         <>
           <h3>What stands out</h3>
           {stock.signs.length ? (
             <ul className={stock.state === "checked" ? "signs" : "plain"}>
               {stock.signs.map((sign) => (
-                <SignRow
-                  key={sign.text}
-                  sign={sign}
-                  rated={stock.state === "checked"}
-                  overall={ratings.usual}
-                />
+                <SignRow key={sign.text} sign={sign} rated={stock.state === "checked"} />
               ))}
             </ul>
           ) : (
@@ -175,6 +184,12 @@ export function Result({
                 : ""}
             </p>
           )}
+          {stock.state === "checked" &&
+            [...notes].map((note) => (
+              <p className="note" key={note}>
+                <strong>About the filing:</strong> {note}
+              </p>
+            ))}
         </>
       )}
       {prices && closes && (

@@ -31,6 +31,7 @@ With real stocks, after setting up as described under "Start here" and running `
 
 - Every percentage is a count from 272,034 past days the model had not been trained on.
 - Each warning sign is shown with its own record. Of stocks that had just doubled in six days, 71% soon fell sharply, against 21% overall.
+- It can also check two kinds of SEC filings that came before sharp falls. The SEC asks automated tools for a contact email, so this is off until you save yours in `runs/filings/contact.txt`. After the first run it sends one request a day. Without it, the page says filings were not checked.
 - It gives no rating to stocks it was not tested on: over $5, thinly traded, or not on a U.S. exchange.
 - It never calls a stock safe. The best answer it gives is "no warning signs found".
 - The model file is not in this repository. Without it, the rating uses the strongest single sign.

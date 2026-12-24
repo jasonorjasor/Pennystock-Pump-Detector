@@ -2,7 +2,7 @@
   "demo": true,
   "session": "2026-12-18",
   "usual": 0.2056,
-  "rated": 3,
+  "rated": 4,
   "past": {
     "days": 272034,
     "stocks": 1954,
@@ -11,6 +11,7 @@
   },
   "doubled": 0.7116,
   "riskiest": ["DEMOA", "DEMOC"],
+  "filings_through": "2026-12-17",
   "stocks": {
     "DEMOA": {
       "company": "Example Rocket Labs, Inc. - Class A Common Stock",
@@ -31,7 +32,8 @@
       ],
       "level": "Very high risk",
       "fell": 0.8098,
-      "higher": 0.1511
+      "higher": 0.1511,
+      "cik": 0
     },
     "DEMOB": {
       "company": "Example Water Company - Common Stock",
@@ -41,7 +43,8 @@
       "signs": [],
       "level": "No warning signs found",
       "fell": 0.0692,
-      "higher": 0.4484
+      "higher": 0.4484,
+      "cik": 0
     },
     "DEMOC": {
       "company": "Example Biotech Corp. - Common Stock",
@@ -57,19 +60,42 @@
         {
           "text": "The exchange lists it as not meeting its rules",
           "fell": 0.4967,
-          "usual": 0.2922
+          "usual": 0.2922,
+          "against": "other stocks in the same months"
         }
       ],
       "level": "High risk",
       "fell": 0.4978,
-      "higher": 0.3045
+      "higher": 0.3045,
+      "cik": 0
     },
     "DEMOD": {
       "company": "Example Mining Ltd. - Ordinary Shares",
       "state": "not_covered",
       "session": "2026-12-18",
       "message": "DEMOD trades less than $250,000 on a typical day, so selling it could be hard. This check was not tested on stocks like that, so it gives no rating.",
-      "signs": []
+      "signs": [],
+      "cik": 0
+    },
+    "DEMOF": {
+      "company": "Example Energy Holdings, Inc. - Common Stock",
+      "state": "checked",
+      "session": "2026-12-18",
+      "similar_filing": true,
+      "message": "Stocks that looked like DEMOF and had a filing like this fell sharply 25% of the time.",
+      "signs": [
+        {
+          "text": "Filed to put more shares up for sale (November 24)",
+          "fell": 0.2965,
+          "usual": 0.1279,
+          "against": "other stocks whose price looked calm",
+          "note": "This marks a riskier kind of company, not a fall about to happen."
+        }
+      ],
+      "level": "Raised risk",
+      "fell": 0.2481,
+      "higher": 0.3404,
+      "cik": 0
     }
   },
   "others": {

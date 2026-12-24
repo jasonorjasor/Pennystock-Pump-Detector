@@ -152,6 +152,11 @@ export function App() {
             new days, so this may change.
           </p>
           <p>
+            <strong>SEC filings</strong> are checked for two papers that often came before sharp falls: a plan
+            to put more shares up for sale, and a notice that a financial report will be late. Four other
+            kinds were tested and did not help.
+          </p>
+          <p>
             <strong>It cannot tell you</strong> whether a stock is being manipulated, why it moved, or what
             will happen to this one. It leaves out companies that were delisted before late 2026, so real
             results were probably worse.

@@ -290,6 +290,20 @@ The test uses only days when the price shows no warning sign, because that is wh
 
 **A flaw found in time.** The first version compared days within tenths. A made-up sign that only marked jumpy stocks passed it, so the comparison was tightened before any filing was downloaded.
 
+### 31. Give stocks with a filing their own numbers
+
+**Choice.** The two filings that passed are on the stock check. A stock with one is compared only with past days that also had one, and its rating can go up because of it, never down.
+
+**Why not just list the filing.** The model sees prices only. Among the stocks it rated calmest, 7% fell sharply, but 18% did when they had one of these filings. In the next group it was 16% and 25%. A headline of "7 of 100" above a filing warning would have been wrong.
+
+**What it changed.** On December 21 prices, 43 of 771 rated stocks had such a filing, and 23 of them moved up a level. No other stock changed. The live test is separate and still uses prices only.
+
+**One request a day.** The SEC asks automated tools for a contact address. It is kept in one local file next to the workspace, so tests, which use temporary workspaces, cannot send anything. The day is marked as used before asking, so an error or a second run never asks again.
+
+**A bug found by simulation.** Four months of pretend daily runs showed that filings from the last day of a quarter could go missing for a day while the page claimed to be up to date. The order was fixed, and the date shown now stops at any gap.
+
+**Weak spot.** The counts come from the same days that were used to choose the two signs, so new days may look less clear.
+
 ## Hard questions
 
 **Does it still look for pumps?**

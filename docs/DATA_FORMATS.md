@@ -90,6 +90,17 @@ Posts are deduplicated by source, source post ID, and query scope. Conflicting c
 
 `runs/ratings/ratings.json` holds one entry per stock: its state, level, warning signs, and the past rates behind them. `runs/ratings/prices.json` holds the last 65 closes for the chart. They are separate because ratings may be shared, but Yahoo's prices may not. `web/demo/` has the same two files for made-up companies, and a test keeps their fields the same. The page's types are in `web/src/data.ts`.
 
+`cik` is the company's number at the SEC. A stock without one had no filings checked. `similar_filing` means `fell` and `higher` count only past days that also had such a filing. `filings_through` is the last date covered, or `null` when filings were not used.
+
+### SEC filings
+
+`runs/filings/` sits next to the workspace and is never committed:
+
+- `contact.txt`: the email address sent to the SEC. Nothing is requested without it.
+- `companies.json`: ticker to company number, asked for again after 30 days.
+- `2026Q4.parquet` and so on: company number, form and filing date for the forms used.
+- `status.json`: the day of the last request, and what each file covers.
+
 ## Local-only files
 
 The following are excluded from Git:

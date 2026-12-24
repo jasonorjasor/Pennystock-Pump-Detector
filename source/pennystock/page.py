@@ -12,7 +12,7 @@ from urllib.parse import urlsplit
 
 import pandas as pd
 
-from . import check
+from . import check, sec
 from .calendar import completed_session, sessions_between
 from .discovery import read_registry
 from .lab import forward, market
@@ -28,10 +28,12 @@ REASONS = {"price": "costs more than this check covers. It was only tested on st
 def _slim(result):
     """One stock as the page reads it."""
     kept = {k: result[k] for k in ("company", "state", "level", "session", "missing") if result.get(k) not in (None, [])}
+    kept |= {k: result[k] for k in ("cik", "similar_filing") if k in result}
     kept["message"] = check.message(result)
     if result["similar"]:
         kept |= {"fell": result["similar"]["fell"], "higher": result["similar"]["higher"]}
-    kept["signs"] = [{"text": s["text"], "fell": s["fell"], "usual": s.get("others_fell", result["usual"])} for s in result["signs"]]
+    kept["signs"] = [{"text": s["text"], "fell": s["fell"], "usual": s.get("others_fell", result["usual"])}
+                     | {k: s[k] for k in ("against", "note") if k in s} for s in result["signs"]]
     return kept
 
 
@@ -48,11 +50,11 @@ def _read(folder, name):
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
 
 
-def save(bars, names, model, state, folder=RATINGS, now=None):
+def save(bars, names, model, state, folder=RATINGS, now=None, filed=None):
     """Rate every stock and replace the page's files. One whose prices did not arrive keeps its last rating for a few days."""
     day, past = completed_session(now=now), check.reference()
     listed = {r["symbol"]: r for r in state["identities"]}
-    found = check.check_many(names, bars, model, listed, now)
+    found = check.check_many(names, bars, model, listed, now, filed)
     stocks = {t: _slim(r) for t, r in found.items()}
     closes = {t: dict(zip(r["closes"].date.dt.strftime("%Y-%m-%d"), r["closes"].Close.round(4))) for t, r in found.items() if "closes" in r}
     before, prices = (_read(folder, name) for name in FILES)
@@ -71,6 +73,7 @@ def save(bars, names, model, state, folder=RATINGS, now=None):
     ratings = {"session": usual_day, "usual": past["all"]["fell"], "rated": sum(r["state"] == "checked" for r in stocks.values()),
                "past": {k: past["all"][k] for k in ("days", "stocks")} | {k: past[k] for k in ("first", "last")},
                "doubled": past["signs"]["run_up"][-1]["fell"], "riskiest": sorted(current, key=current.get, reverse=True)[:6],
+               "filings_through": filed["through"] if filed else None,
                "stocks": stocks, "others": _others(state, stocks), "reasons": REASONS}
     chart = {"sessions": sessions, "closes": {t: [c.get(d) for d in sessions] for t, c in closes.items()}}
     with writer_lock(folder):
@@ -87,7 +90,8 @@ def refresh(workspace=DEFAULT_WORKSPACE, folder=RATINGS, fetch=market.fetch_bars
     day, names = completed_session(), forward.universe(workspace)
     bars, failed = fetch(names, str((day - forward.HISTORY).date()), str((day + pd.Timedelta(days=1)).date()))
     model, _ = check.tools()
-    return save(bars, names, model, read_registry(workspace), folder) | {"chunks_failed": len(failed)}
+    asked = sec.update(day, sec.beside(workspace))
+    return save(bars, names, model, read_registry(workspace), folder, filed=sec.recent(day, sec.beside(workspace))) | {"chunks_failed": len(failed), "filings": asked}
 
 
 class _Handler(SimpleHTTPRequestHandler):

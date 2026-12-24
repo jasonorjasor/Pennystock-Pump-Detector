@@ -13,6 +13,7 @@ const ratings: Ratings = {
   doubled: 0.7116,
   past: { days: 272034, stocks: 1954, first: "2025-07-01", last: "2026-12-08" },
   riskiest: ["PUMP"],
+  filings_through: "2026-12-21",
   stocks: {
     PUMP: {
       company: "Pump Labs, Inc. - Class A Common Stock",
@@ -25,7 +26,12 @@ const ratings: Ratings = {
       higher: 0.24,
       signs: [
         { text: "Already up 120% in six trading days", fell: 0.7116, usual: 0.2056 },
-        { text: "The exchange lists it as not meeting its rules", fell: 0.4967, usual: 0.2922 },
+        {
+          text: "The exchange lists it as not meeting its rules",
+          fell: 0.4967,
+          usual: 0.2922,
+          against: "other stocks in the same months",
+        },
       ],
     },
     CALM: {
@@ -37,6 +43,27 @@ const ratings: Ratings = {
       fell: 0.0692,
       higher: 0.4484,
       signs: [],
+    },
+    FILER: {
+      company: "Filer Holdings - Common Stock",
+      state: "checked",
+      level: "Raised risk",
+      session: "2026-12-22",
+      message: "",
+      fell: 0.2481,
+      higher: 0.3404,
+      cik: 1234567,
+      similar_filing: true,
+      signs: [
+        "Filed to put more shares up for sale (November 9)",
+        "Told the SEC a financial report would be late (November 16)",
+      ].map((text) => ({
+        text,
+        fell: 0.2965,
+        usual: 0.1279,
+        against: "other stocks whose price looked calm",
+        note: "This marks a riskier kind of company, not a fall about to happen.",
+      })),
     },
     BARE: {
       company: "Bare Corp.",
@@ -98,6 +125,25 @@ test("a risky stock shows its rating, the comparison and each sign's own record"
   expect(similar?.querySelectorAll(".fell")).toHaveLength(68);
   expect(overall?.querySelectorAll(".fell")).toHaveLength(21);
   expect(overall?.querySelectorAll("circle")).toHaveLength(100);
+});
+
+test("a filing is counted, dated, explained once and linked", async () => {
+  await search("FILER");
+  await screen.findByText(/stocks that looked like FILER and had a filing like this fell sharply/);
+  expect(
+    screen.getAllByText(/30 of 100 .* against 13 for other stocks whose price looked calm/),
+  ).toHaveLength(2);
+  expect(screen.getAllByText(/not a fall about to happen/)).toHaveLength(1);
+  screen.getByText(/Uses SEC filings through Monday, December 21\./);
+  const link = screen.getByRole("link", { name: "Read its SEC filings" });
+  expect(link.getAttribute("href")).toBe("https://www.sec.gov/edgar/browse/?CIK=1234567");
+});
+
+test("filings that were not checked are never passed over in silence", async () => {
+  await search("CALM");
+  await screen.findByText(/Its SEC filings were not checked\./);
+  expect(screen.queryByRole("link", { name: "Read its SEC filings" })).toBeNull();
+  expect(screen.queryByText(/no recent filing/)).toBeNull();
 });
 
 test("the chart can be read with the keyboard and skips missing days", async () => {

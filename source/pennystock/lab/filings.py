@@ -58,11 +58,11 @@ def _get(url, contact):
         return response.read()
 
 
-def read_index(raw, ciks):
+def read_index(raw, ciks=None):
     """One quarterly index: `CIK|Company Name|Form Type|Date Filed|Filename` below a dashed line."""
     lines = raw.decode("latin-1").splitlines()
     start = next(i for i, line in enumerate(lines) if line.startswith("-----")) + 1
-    rows = [(int(p[0]), p[2].strip(), p[3]) for p in (line.split("|") for line in lines[start:]) if len(p) == 5 and int(p[0]) in ciks]
+    rows = [(int(p[0]), p[2].strip(), p[3]) for p in (line.split("|") for line in lines[start:]) if len(p) == 5 and (ciks is None or int(p[0]) in ciks)]
     table = pd.DataFrame(rows, columns=["cik", "form", "filed"])
     table["filed"] = pd.to_datetime(table.filed)
     return table

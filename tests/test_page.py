@@ -6,7 +6,7 @@ import threading
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 from urllib.request import urlopen
 
 import pandas as pd
@@ -39,8 +39,8 @@ class PageTests(unittest.TestCase):
         forward.freeze(cls.root / "frozen", cls.root)
         cls.model = forward.load(cls.root / "frozen")
 
-    def save(self, folder, bars=None, at=DAY, state=None):
-        page.save(self.long if bars is None else bars, NAMES, self.model, state or registry(), self.root / folder, now=close_of(at))
+    def save(self, folder, bars=None, at=DAY, state=None, filed=None):
+        page.save(self.long if bars is None else bars, NAMES, self.model, state or registry(), self.root / folder, now=close_of(at), filed=filed)
         return [json.loads((self.root / folder / name).read_text(encoding="utf-8")) for name in page.FILES]
 
     def test_every_stock_gets_the_answer_the_single_check_gives(self):
@@ -60,6 +60,16 @@ class PageTests(unittest.TestCase):
         self.assertEqual(len(ratings["riskiest"]), 6)
         self.assertTrue(any(s["usual"] != ratings["usual"] for s in ratings["stocks"]["T03"]["signs"]))
         self.assertEqual(chart["sessions"][-1], ratings["session"])
+
+    def test_filings_reach_the_page_and_unchecked_stocks_have_no_company_number(self):
+        filed = {"through": "2025-09-25", "stocks": {t: {"cik": 7} for t in NAMES[:20]} | {"T03": {"cik": 9, "late": "2025-09-02"}}}
+        (plain, _), (ratings, _) = self.save("nofilings"), self.save("filings_on", filed=filed)
+        self.assertEqual((plain["filings_through"], ratings["filings_through"]), (None, "2025-09-25"))
+        self.assertEqual({t for t, s in ratings["stocks"].items() if "cik" in s}, set(NAMES[:20]))
+        self.assertTrue([s for s in ratings["stocks"]["T03"]["signs"] if "report would be late (September 2)" in s["text"] and s["note"]])
+        # Nothing else about any other stock changes.
+        for ticker in set(NAMES) - {"T03"}:
+            self.assertEqual({k: v for k, v in ratings["stocks"][ticker].items() if k != "cik"}, plain["stocks"][ticker])
 
     def test_shares_left_out_are_explained(self):
         ratings, _ = self.save("others", state=registry(gone=["DEAR"]))
@@ -95,7 +105,8 @@ class PageTests(unittest.TestCase):
     def test_a_fresh_copy_is_pointed_to_the_demo_which_matches_the_real_files(self):
         with self.assertRaisesRegex(FileNotFoundError, "page --demo"):
             page.refresh(self.root / "nothing", self.root / "nowhere", fetch=None)
-        real, demo = self.save("shape"), [json.loads((page.DEMO / name).read_text(encoding="utf-8")) for name in page.FILES]
+        filed = {"through": "2025-09-25", "stocks": {t: {"cik": 7, "registered": "2025-09-02"} for t in NAMES}}
+        real, demo = self.save("shape", filed=filed), [json.loads((page.DEMO / name).read_text(encoding="utf-8")) for name in page.FILES]
         self.assertEqual(set(demo[0]), set(real[0]) | {"demo"})
         self.assertEqual(set(demo[1]), set(real[1]))
         allowed = {k for s in real[0]["stocks"].values() for k in s} | {"missing"}
@@ -116,6 +127,10 @@ class PageTests(unittest.TestCase):
             return run
         key = self.root / "key"
         key.write_text("x")
+        (self.root / "filings").mkdir()
+        (self.root / "filings" / "contact.txt").write_text("someone@example.test")
+        asked, sec = [], {("logged", True): ("failed (URLError)", 1), ("prices_unavailable", True): ("already asked today", 1),
+                          ("already_logged", True): (None, 1), ("logged", False): (None, 1)}
         for state, has_key, expected in (("logged", True, 1), ("prices_unavailable", True, 1), ("already_logged", True, 0), ("logged", False, 0)):
             (workspace / "briefing.md").write_text("briefing\n", encoding="utf-8")
             saved.clear()
@@ -123,9 +138,12 @@ class PageTests(unittest.TestCase):
                     patch.object(backup, "KEY_FILE", key if has_key else folder / "none"), patch.object(backup, "last_saved", return_value="2025-09-26"), \
                     patch.object(market, "fetch_bars", return_value=(self.long, [])), patch.object(forward, "log_picks", side_effect=log(state)), \
                     patch.object(forward, "load", return_value=self.model), patch("pennystock.discovery.read_registry", return_value=registry()), \
-                    patch.object(page, "save", side_effect=lambda *a: saved.append(a) or {"state": "complete"}):
-                self.assertEqual(cli._log_model_picks(workspace)["state"], state)
-                self.assertEqual(len(saved), expected)
+                    patch.object(page, "save", side_effect=lambda *a, filed: saved.append(a) or {"state": "complete"}), \
+                    patch("urllib.request.urlopen", side_effect=lambda *a, **k: asked.append(a) or (_ for _ in ()).throw(URLError("offline"))):
+                status = cli._log_model_picks(workspace)
+                self.assertEqual((status["state"], len(saved)), (state, expected))
+                # An SEC failure does not stop the page, and a second run on the same day does not ask again.
+                self.assertEqual((status.get("filings"), len(asked)), sec[state, has_key])
         with patch.object(forward, "FORWARD_DIR", self.root / "frozen"), patch.object(backup, "KEY_FILE", key), \
                 patch.object(backup, "last_saved", return_value="2025-09-26"), patch.object(market, "fetch_bars", return_value=(self.long, [])), \
                 patch.object(forward, "log_picks", side_effect=log("logged")), patch.object(page, "save", side_effect=OSError("disk full")), \
