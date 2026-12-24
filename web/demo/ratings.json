@@ -26,6 +26,7 @@
   },
   "riskiest": ["DEMOA", "DEMOC"],
   "filings_through": "2026-12-17",
+  "reports_through": "2026-09-30",
   "halts": {
     "checked": "2026-12-18T21:52+00:00",
     "stopped": {
@@ -58,7 +59,8 @@
       "fell": 0.8098,
       "higher": 0.1511,
       "cik": 0,
-      "year": true
+      "year": true,
+      "reported": true
     },
     "DEMOB": {
       "company": "Example Water Company - Common Stock",
@@ -70,7 +72,8 @@
       "fell": 0.0692,
       "higher": 0.4484,
       "cik": 0,
-      "year": true
+      "year": true,
+      "reported": true
     },
     "DEMOC": {
       "company": "Example Biotech Corp. - Common Stock",
@@ -103,11 +106,12 @@
         }
       ],
       "level": "Very high risk",
-      "fell": 0.5274,
-      "higher": 0.2872,
+      "fell": 0.5329,
+      "higher": 0.2754,
       "cik": 0,
       "year": true,
-      "similar_past": 2
+      "similar_past": 2,
+      "reported": true
     },
     "DEMOD": {
       "company": "Example Mining Ltd. - Ordinary Shares",
@@ -121,7 +125,7 @@
       "company": "Example Energy Holdings, Inc. - Common Stock",
       "state": "checked",
       "session": "2026-12-18",
-      "message": "Stocks that looked like DEMOF and had a warning in their past or filings fell sharply 29% of the time.",
+      "message": "Stocks that looked like DEMOF and had two or more warnings in their past or filings fell sharply 35% of the time.",
       "signs": [
         {
           "text": "Filed to put more shares up for sale (November 24)",
@@ -129,14 +133,29 @@
           "usual": 0.1279,
           "against": "other stocks whose price looked calm",
           "note": "Signs from its past and its filings mark a riskier kind of stock, not a fall about to happen."
+        },
+        {
+          "text": "Had 2.4 times as many shares as a year before (June 2026)",
+          "fell": 0.1983,
+          "usual": 0.1279,
+          "against": "other stocks whose price looked calm",
+          "note": "Signs from its past and its filings mark a riskier kind of stock, not a fall about to happen."
+        },
+        {
+          "text": "Had cash for about 3 months at the pace it was spending (June 2026)",
+          "fell": 0.1949,
+          "usual": 0.1279,
+          "against": "other stocks whose price looked calm",
+          "note": "Signs from its past and its filings mark a riskier kind of stock, not a fall about to happen."
         }
       ],
-      "level": "Raised risk",
-      "fell": 0.2895,
-      "higher": 0.3776,
+      "level": "High risk",
+      "fell": 0.3455,
+      "higher": 0.3335,
       "cik": 0,
       "year": true,
-      "similar_past": 1
+      "similar_past": 2,
+      "reported": true
     },
     "DEMOG": {
       "company": "Example Holdings Group Ltd - Ordinary Shares",

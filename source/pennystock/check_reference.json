@@ -163,102 +163,102 @@
     "estimates": [
       [
         {
-          "days": 5429,
-          "stocks": 376,
-          "fell": 0.1435,
-          "higher": 0.3881
+          "days": 5709,
+          "stocks": 392,
+          "fell": 0.1398,
+          "higher": 0.3897
         },
         {
-          "days": 22220,
-          "stocks": 753,
-          "fell": 0.1973,
-          "higher": 0.3966
+          "days": 22738,
+          "stocks": 763,
+          "fell": 0.1989,
+          "higher": 0.3987
         },
         {
-          "days": 16189,
-          "stocks": 879,
-          "fell": 0.2895,
-          "higher": 0.3776
+          "days": 15578,
+          "stocks": 878,
+          "fell": 0.2859,
+          "higher": 0.3784
         },
         {
-          "days": 9627,
-          "stocks": 792,
-          "fell": 0.3857,
-          "higher": 0.3334
+          "days": 8531,
+          "stocks": 774,
+          "fell": 0.381,
+          "higher": 0.3388
         },
         {
-          "days": 4181,
-          "stocks": 614,
-          "fell": 0.5001,
-          "higher": 0.2983
+          "days": 3546,
+          "stocks": 593,
+          "fell": 0.4834,
+          "higher": 0.3178
         },
         {
-          "days": 2224,
-          "stocks": 464,
-          "fell": 0.5823,
-          "higher": 0.2896
+          "days": 1903,
+          "stocks": 438,
+          "fell": 0.5596,
+          "higher": 0.3016
         },
         {
-          "days": 1347,
-          "stocks": 320,
-          "fell": 0.6904,
-          "higher": 0.2324
+          "days": 1162,
+          "stocks": 307,
+          "fell": 0.6867,
+          "higher": 0.2435
         },
         {
-          "days": 716,
-          "stocks": 177,
-          "fell": 0.8156,
-          "higher": 0.1201
+          "days": 588,
+          "stocks": 163,
+          "fell": 0.8095,
+          "higher": 0.1241
         }
       ],
       [
         {
-          "days": 543,
-          "stocks": 97,
-          "fell": 0.1934,
-          "higher": 0.3444
+          "days": 865,
+          "stocks": 138,
+          "fell": 0.2173,
+          "higher": 0.3237
         },
         {
-          "days": 3882,
-          "stocks": 303,
-          "fell": 0.2852,
-          "higher": 0.3333
+          "days": 6285,
+          "stocks": 388,
+          "fell": 0.2673,
+          "higher": 0.3327
         },
         {
-          "days": 6588,
-          "stocks": 424,
-          "fell": 0.3626,
-          "higher": 0.323
+          "days": 9405,
+          "stocks": 503,
+          "fell": 0.3455,
+          "higher": 0.3335
         },
         {
-          "days": 6147,
-          "stocks": 432,
-          "fell": 0.4256,
-          "higher": 0.3208
+          "days": 8327,
+          "stocks": 508,
+          "fell": 0.4197,
+          "higher": 0.3163
         },
         {
-          "days": 2956,
-          "stocks": 356,
-          "fell": 0.5274,
-          "higher": 0.2872
+          "days": 3933,
+          "stocks": 422,
+          "fell": 0.5329,
+          "higher": 0.2754
         },
         {
-          "days": 1718,
-          "stocks": 295,
-          "fell": 0.6199,
-          "higher": 0.2782
+          "days": 2253,
+          "stocks": 348,
+          "fell": 0.6249,
+          "higher": 0.2699
         },
         {
-          "days": 1048,
-          "stocks": 218,
-          "fell": 0.6803,
-          "higher": 0.2424
+          "days": 1362,
+          "stocks": 258,
+          "fell": 0.6843,
+          "higher": 0.2327
         },
         {
-          "days": 663,
-          "stocks": 150,
-          "fell": 0.8069,
-          "higher": 0.1735
+          "days": 863,
+          "stocks": 178,
+          "fell": 0.81,
+          "higher": 0.1669
         }
       ]
     ],
@@ -331,6 +331,34 @@
           "stocks": 211,
           "fell": 0.4232,
           "higher": 0.3388
+        }
+      },
+      "cash_short": {
+        "calm": {
+          "days": 22159,
+          "stocks": 463,
+          "fell": 0.1949,
+          "higher": 0.3892
+        },
+        "with_price_signs": {
+          "days": 27276,
+          "stocks": 579,
+          "fell": 0.3999,
+          "higher": 0.3261
+        }
+      },
+      "more_shares": {
+        "calm": {
+          "days": 32399,
+          "stocks": 536,
+          "fell": 0.1983,
+          "higher": 0.3916
+        },
+        "with_price_signs": {
+          "days": 35448,
+          "stocks": 651,
+          "fell": 0.4063,
+          "higher": 0.3063
         }
       }
     }

@@ -108,7 +108,7 @@ class PageTests(unittest.TestCase):
             page.refresh(self.root / "nothing", self.root / "nowhere", fetch=None)
         filed = {"through": "2025-09-25", "stocks": {t: {"cik": 7, "registered": "2025-09-02"} for t in NAMES}}
         stopped = {"T01": {"since": "2025-09-02", "why": "the SEC suspended trading in it"}}
-        real, demo = self.save("shape", filed=filed, year=self.long, stopped=stopped), [json.loads((page.DEMO / name).read_text(encoding="utf-8")) for name in page.FILES]
+        real, demo = self.save("shape", filed=filed, year=self.long, stopped=stopped, reported={"through": "2025-06-30", "stocks": {t: {} for t in NAMES}}), [json.loads((page.DEMO / name).read_text(encoding="utf-8")) for name in page.FILES]
         self.assertEqual(set(demo[0]), set(real[0]) | {"demo"})
         self.assertEqual(set(demo[1]), set(real[1]))
         allowed = {k for s in real[0]["stocks"].values() for k in s} | {"missing"}

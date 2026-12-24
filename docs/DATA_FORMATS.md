@@ -94,7 +94,7 @@ The first two files are rewritten every trading day. `trades.json` changes only 
 
 `doubling` is the line on the first screen: the middle stock's price on each day around a doubling (`path`), how many stocks it covers, and how often they were lower after `hold` sessions. `pitch` marks the signs a promoter would show you, such as a big rise.
 
-`cik` is the company's number at the SEC. A stock without one had no filings checked. `year` means its past year of prices was looked at. `similar_past` is how many warnings its past and filings hold, with 2 for two or more. It means `fell` and `higher` count only past days that also had as many. `filings_through` is the last date covered, or `null` when filings were not used.
+`cik` is the company's number at the SEC. A stock without one had no filings checked. `year` means its past year of prices was looked at. `similar_past` is how many warnings its past and filings hold, with 2 for two or more. It means `fell` and `higher` count only past days that also had as many. `reported` means a recent report gave its cash or share count, and `reports_through` is the last filing date of the reports used. `filings_through` is the last date covered, or `null` when filings were not used.
 
 `halts` holds the time Nasdaq's list of trading stops was read, and for each stopped stock the day it began (`since`) and the reason (`why`). It is `null` when the list could not be read.
 
@@ -107,6 +107,8 @@ The first two files are rewritten every trading day. `trades.json` changes only 
 - `contact.txt`: the email address sent to the SEC. Nothing is requested without it.
 - `companies.json`: ticker to company number, asked for again after 30 days.
 - `2026Q4.parquet` and so on: company number, form and filing date for the forms used.
+- `reports_2026Q3.parquet` and so on: each company's cash, spending and share growth from one quarter's reports.
+- `reports.json`: the quarter last asked for, and when.
 - `status.json`: the day of the last request, and what each file covers.
 
 ## Local-only files

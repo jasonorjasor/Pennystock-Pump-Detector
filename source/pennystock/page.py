@@ -12,7 +12,7 @@ from urllib.parse import urlsplit
 
 import pandas as pd
 
-from . import background, check, sec
+from . import background, check, reports, sec
 from .calendar import completed_session, sessions_between
 from .discovery import read_registry
 from .lab import forward, market
@@ -30,7 +30,7 @@ REASONS = {"price": "costs more than this check covers. It was only tested on st
 def _slim(result):
     """One stock as the page reads it."""
     kept = {k: result[k] for k in ("company", "state", "level", "session", "missing") if result.get(k) not in (None, [])}
-    kept |= {k: result[k] for k in ("cik", "year", "similar_past") if k in result} | ({"merged": True} if result.get("merged") else {})
+    kept |= {k: result[k] for k in ("cik", "year", "reported", "similar_past") if k in result} | ({"merged": True} if result.get("merged") else {})
     kept["message"] = check.message(result)
     if result["similar"]:
         kept |= {"fell": result["similar"]["fell"], "higher": result["similar"]["higher"]}
@@ -53,14 +53,14 @@ def _read(folder, name):
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
 
 
-def save(bars, names, model, state, folder=RATINGS, now=None, filed=None, year=None, stopped=None):
+def save(bars, names, model, state, folder=RATINGS, now=None, filed=None, year=None, stopped=None, reported=None):
     """Rate every stock and replace the page's files. One whose prices did not arrive keeps its last rating for a few days.
 
     `stopped` is what `halts.current` returned. None means the list could not be read, and the page says so.
     """
     day, past = completed_session(now=now), check.reference()
     listed = {r["symbol"]: r for r in state["identities"]}
-    found = check.check_many(names, bars, model, listed, now, filed, year)
+    found = check.check_many(names, bars, model, listed, now, filed, year, reported)
     stocks = {t: _slim(r) for t, r in found.items()}
     closes = {t: dict(zip(r["closes"].date.dt.strftime("%Y-%m-%d"), r["closes"].Close.round(4))) for t, r in found.items() if "closes" in r}
     before, prices = (_read(folder, name) for name in FILES)
@@ -80,6 +80,7 @@ def save(bars, names, model, state, folder=RATINGS, now=None, filed=None, year=N
                "past": {k: past["all"][k] for k in ("days", "stocks")} | {k: past[k] for k in ("first", "last")},
                "doubling": past["doubling"], "riskiest": sorted(current, key=current.get, reverse=True)[:6],
                "filings_through": filed["through"] if filed else None,
+               "reports_through": reported["through"] if reported else None,
                "halts": None if stopped is None else {"checked": pd.Timestamp(now or pd.Timestamp.now("UTC")).isoformat(timespec="minutes"), "stopped": stopped},
                "stocks": stocks, "others": _others(state, stocks), "reasons": REASONS}
     chart = {"sessions": sessions, "closes": {t: [c.get(d) for d in sessions] for t, c in closes.items()}}
@@ -96,14 +97,19 @@ def saved_halt(ticker, folder=RATINGS):
 
 
 def extras(bars, day, workspace=DEFAULT_WORKSPACE, folder=RATINGS, fetch=market.fetch_bars):
-    """Everything the page adds to prices: filings, the past year and trading halts. Losing one never costs the others."""
+    """Everything the page adds to prices: filings, company reports, the past year and trading halts. Losing one never costs the others."""
     asked, filed = sec.update(day, sec.beside(workspace)), sec.recent(day, sec.beside(workspace))
     try:
         year, state = background.update(bars, day, folder, fetch), "updated"
     except Exception as exc:
         year, state = None, f"failed ({type(exc).__name__}: {exc})"
+    news = reports.update(sec.beside(workspace))
+    try:
+        reported = reports.recent(day, sec.beside(workspace))
+    except Exception as exc:
+        reported, news = None, f"failed ({type(exc).__name__}: {exc})"
     stopped = halts.current()
-    return {"filed": filed, "year": year, "stopped": stopped}, {"filings": asked, "past_year": state, "halts": "unavailable" if stopped is None else len(stopped)}
+    return {"filed": filed, "reported": reported, "year": year, "stopped": stopped}, {"filings": asked, "reports": news, "past_year": state, "halts": "unavailable" if stopped is None else len(stopped)}
 
 
 def refresh(workspace=DEFAULT_WORKSPACE, folder=RATINGS, fetch=market.fetch_bars):

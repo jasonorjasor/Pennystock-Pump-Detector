@@ -28,6 +28,7 @@ const ratings: Ratings = {
   past: { days: 272034, stocks: 1954, first: "2025-07-01", last: "2026-12-08" },
   riskiest: ["PUMP"],
   filings_through: "2026-12-21",
+  reports_through: "2026-09-30",
   halts: {
     checked: "2026-12-22T22:05+00:00",
     stopped: {
@@ -266,6 +267,7 @@ test("filings that were not checked are never passed over in silence", async () 
   await screen.findByText(/Its SEC filings were not checked\./);
   expect(screen.queryByRole("link", { name: "Read its SEC filings" })).toBeNull();
   screen.getByText(/Its past year was not checked\./);
+  screen.getByText(/There are no recent numbers for its cash or share count\./);
   expect(screen.queryByText(/nothing in its/)).toBeNull();
 });
 
@@ -276,9 +278,15 @@ test("what was looked at is named when nothing was found", async () => {
   await screen.findByText(/ordinary, and nothing in its past year matches what this check looks for\./);
   cleanup();
   window.history.replaceState(null, "", "/");
-  answer({ "data/ratings.json": { ...ratings, stocks: { CALM: { ...calm, cik: 7, similar_past: 2 } } } });
+  answer({
+    "data/ratings.json": {
+      ...ratings,
+      stocks: { CALM: { ...calm, cik: 7, reported: true, similar_past: 2 } },
+    },
+  });
   await search("CALM");
-  await screen.findByText(/nothing in its past year or recent filings matches/);
+  await screen.findByText(/nothing in its past year or recent filings or latest report matches/);
+  screen.getByText(/share counts come from reports filed through September 30\./);
   screen.getByText(/also had two or more warnings in their past or filings/);
 });
 

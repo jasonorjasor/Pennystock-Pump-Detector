@@ -68,6 +68,9 @@ function When({ stock, ratings }: { stock: Stock; ratings: Ratings }) {
       {stock.cik !== undefined && filings
         ? `Uses SEC filings through ${day(filings)}.`
         : stock.state === "checked" && "Its SEC filings were not checked."}{" "}
+      {stock.reported && ratings.reports_through
+        ? `Cash and share counts come from reports filed through ${day(ratings.reports_through, { weekday: undefined })}. `
+        : stock.state === "checked" && "There are no recent numbers for its cash or share count. "}
       {stock.state === "checked" && !stock.year && "Its past year was not checked. "}
       {!ratings.halts && "Whether trading is stopped was not checked. "}
       {Boolean(stock.cik) && (
@@ -111,8 +114,8 @@ function Meaning({ stock, usual }: { stock: Stock; usual: number }) {
       {calm && (
         <p>
           It only means the recent price and volume look ordinary
-          {stock.year || stock.cik !== undefined
-            ? `, and nothing in its ${[stock.year && "past year", stock.cik !== undefined && "recent filings"].filter(Boolean).join(" or ")} matches what this check looks for`
+          {stock.year || stock.cik !== undefined || stock.reported
+            ? `, and nothing in its ${[stock.year && "past year", stock.cik !== undefined && "recent filings", stock.reported && "latest report"].filter(Boolean).join(" or ")} matches what this check looks for`
             : ""}
           .
         </p>

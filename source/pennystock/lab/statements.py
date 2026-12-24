@@ -190,25 +190,25 @@ def load(folder=MARKET_DIR):
     folder = Path(folder)
     saved = folder / "statements" / "reports.parquet"
     if not saved.exists():
-        ciks, paths = set(_companies(folder).values()), sorted((folder / "statements").glob("*.zip"))
+        ciks, paths = set(companies(folder).values()), sorted((folder / "statements").glob("*.zip"))
         with ProcessPoolExecutor(max_workers=4, mp_context=get_context("spawn")) as pool:
             numbers = pd.concat(pool.map(read, paths, [ciks] * len(paths)), ignore_index=True)
         reports(numbers).to_parquet(saved, index=False)
     return pd.read_parquet(saved)
 
 
-def _companies(folder):
+def companies(folder):
     return json.loads((Path(folder) / "filings" / "companies.json").read_text(encoding="utf-8"))
 
 
 def prepare(folder=MARKET_DIR, late=False):
     """The tested days from `past.py`, up to the last day whose reports are in the files."""
     folder = Path(folder)
-    days, companies = pd.read_parquet(folder / "past_days.parquet"), _companies(folder)
+    days = pd.read_parquet(folder / "past_days.parquet")
     days = days[days.session <= pd.Period(LAST).end_time].reset_index(drop=True)
     days["quiet"] &= ~days[["new", "lost_90", "doubled_before"]].any(axis=1)
     found = flags(load(folder))
-    return attach(days, published(found) if late else found, companies)
+    return attach(days, published(found) if late else found, companies(folder))
 
 
 def _judge(path, name):

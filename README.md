@@ -32,9 +32,10 @@ With real stocks, after setting up as described under "Start here" and running `
 - The first screen lets you buy real past doublings with pretend money and see what happened next. The demo uses made-up ones.
 - Every percentage is a count from 272,034 past days the model had not been trained on.
 - Each warning sign is shown with its own record. Of stocks that had just doubled in six days, 71% soon fell sharply, against 21% overall.
-- It can also check two kinds of SEC filings that came before sharp falls. The SEC asks automated tools for a contact email, so this is off until you save yours in `runs/filings/contact.txt`. After the first run it sends one request a day. Without it, the page says filings were not checked.
+- It can also check two kinds of SEC filings that came before sharp falls. The SEC asks automated tools for a contact email, so this is off until you save yours in `runs/filings/contact.txt`. After the first run it sends one request a day, plus one larger file each quarter for the two signs below. Without it, the page says filings were not checked.
 - It says when trading in a stock is stopped, who stopped it and since when, because then nobody can sell it.
 - It names three warnings from a stock's past: it lost 90% in a year, only started trading recently, or already doubled within days once. Four other signs that paid tools show [did not pass the same test](docs/DECISIONS.md#34-test-what-other-tools-show-before-adding-it), so they are not on the page.
+- It says when a company's latest report showed under six months of cash, or at least 1.5 times as many shares as a year before.
 - It gives no rating to stocks it was not tested on: over $5, thinly traded, or not on a U.S. exchange.
 - It never calls a stock safe. The best answer the page gives is "Nothing stands out", next to "That is not a green light."
 - The model file is not in this repository. Without it, the rating uses the strongest single sign.
@@ -50,6 +51,7 @@ Results as of December 23, 2026. "Fell sharply" is one fixed ten-session rule us
 | Can a model do better? | Yes. With the same number of picks per day, gradient boosting hit 63%, the alert score 38%, and volatility alone 53%. |
 | Do SEC filings warn before the price does? | Two of six kinds do. On days when the price looked calm, 28% of stocks that had recently registered shares for sale fell sharply, against 12% of others. |
 | Does a stock's past warn before the price does? | Three of seven signs do. On calm days, 28% of stocks that had lost 90% in a year fell sharply, against 12% of others. |
+| Do a company's own reports warn? | A little. On calm days, 15% of stocks low on cash or adding shares fast fell sharply, against 10% of others. Debts and missing sales did not pass. |
 | Can you make money from it? | Not shown. Shorting every alert earns about nothing after 1% costs each way, before borrow fees. |
 | Does social media see it coming? | No sign of it. Bluesky posts rise on the alert day, not in the five sessions before. |
 

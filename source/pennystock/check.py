@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from . import background, doubling, sec
+from . import background, doubling, reports, sec
 from .calendar import completed_session, sessions_between
 from .lab import MARKET_DIR, events, forward, market
 from .pipeline import validate_ticker
@@ -49,6 +49,7 @@ PITCH = {"run_up", "jump"}  # The signs a promoter would show off.
 
 # Filings with the SEC, tested in `lab/filings.py`. The risk hardly fades with age, hence the note.
 # Three signs from the past year, tested in `lab/past.py`, are worded in `background.py`.
+# Two from company reports, tested in `lab/statements.py`, are worded in `reports.py`.
 FILED = {
     "registered": "Filed to put more shares up for sale ({})",
     "late": "Told the SEC a financial report would be late ({})",
@@ -82,7 +83,7 @@ def build_reference(folder=MARKET_DIR, workspace=DEFAULT_WORKSPACE, path=REFEREN
     listed = days.merge(flags.assign(session=pd.to_datetime(flags.as_of)), on=["ticker", "session"])
     flagged = listed.listing_deficiency.astype(bool)
     result["listing"] = _rate(listed[flagged]) | {"others_fell": _rate(listed[~flagged])["fell"], "first": str(listed.session.min().date())}
-    ready = (Path(folder) / "filings").exists() and (Path(folder) / "earlier").exists()
+    ready = all((Path(folder) / name).exists() for name in ("filings", "earlier", "statements"))
     result["background"] = _background_rates(days, folder) if ready else reference()["background"]
     result["doubling"] = doubling.build(days, _run_up(days), folder, trades)
     save_json(path, result)
@@ -90,17 +91,25 @@ def build_reference(folder=MARKET_DIR, workspace=DEFAULT_WORKSPACE, path=REFEREN
 
 
 def _how_many(signs):
-    """How many separate warnings a stock's background holds. Two filings of the kinds used count once."""
-    return sum(name in signs for name in background.SIGNS) + any(name in signs for name in FILED)
+    """How many separate warnings a stock's background holds. 
+
+    Two filings of the kinds used count once. Low cash and many new shares count only together: one of
+    them alone barely changed how often similar stocks fell, so it is named but does not raise the rating.
+    """
+    return sum(name in signs for name in background.SIGNS) + any(name in signs for name in FILED) + all(name in signs for name in reports.SIGNS)
 
 
 def _background_rates(days, folder):
     """The model sees recent prices only, so days with a warning in the stock's past or filings get their own counts."""
-    from .lab import filings, past
+    from .lab import filings, past, statements
     days = days.assign(calm=np.logical_and.reduce([reached == 0 for reached in steps(days).values()]))
     days = past.attach(days, past.history(folder), filings.load(folder))
-    names = (*background.SIGNS, *FILED)
-    held, bins = days[list(background.SIGNS)].sum(axis=1) + days[list(FILED)].any(axis=1), np.digitize(days.boosted, ESTIMATES[1:-1])
+    # With numbers as late as the page gets them. An unknown number is not a warning.
+    days = statements.attach(days, statements.published(statements.flags(statements.load(folder))), statements.companies(folder))
+    days = days.assign(**{name: days[name].fillna(False).astype(bool) for name in reports.SIGNS})
+    names = (*background.SIGNS, *FILED, *reports.SIGNS)
+    held = days[list(background.SIGNS)].sum(axis=1) + days[list(FILED)].any(axis=1) + days[list(reports.SIGNS)].all(axis=1)
+    bins = np.digitize(days.boosted, ESTIMATES[1:-1])
     return {"calm": _rate(days[days.calm]),
             "estimates": [[_rate(days[(held.clip(upper=2) == n) & (bins == i)]) for i in range(len(ESTIMATES) - 1)] for n in (1, 2)],
             "signs": {name: {"calm": _rate(days[days[name] & days.calm]), "with_price_signs": _rate(days[days[name] & ~days.calm])} for name in names}}
@@ -116,20 +125,22 @@ def listings(workspace=DEFAULT_WORKSPACE):
     return {r["symbol"]: r for r in read_registry(workspace)["identities"]}
 
 
-def _background_signs(ticker, filed, histories, past, calm):
+def _background_signs(ticker, filed, histories, reported, past, calm):
     """A background sign's record depends on whether the price already warns, so the matching one is quoted."""
     own = filed["stocks"].get(ticker, {}) if filed else {}
     dates = {name: pd.Timestamp(own[name]) for name in FILED if name in own}
     said = histories.get(ticker, {}) | {name: FILED[name].format(f"{date:%B} {date.day}") for name, date in dates.items()}
+    said |= reported["stocks"].get(ticker, {}) if reported else {}
     compared = {"others_fell": past["calm"]["fell"], "against": AGAINST["calm"]} if calm else {}
     return [{"sign": name, "text": text, "note": NOTE} | past["signs"][name]["calm" if calm else "with_price_signs"] | compared for name, text in said.items()]
 
 
-def check_many(tickers, bars, model=None, listed=None, now=None, filed=None, year=None):
+def check_many(tickers, bars, model=None, listed=None, now=None, filed=None, year=None, reported=None):
     """{ticker: what stands out on its latest finished trading day}, from prices already downloaded.
 
     `filed` is what `sec.recent` returns. A stock without a `cik` in the answer had no filings checked.
     `year` holds a year of prices. Stocks marked `year` in the answer had that year looked at.
+    `reported` is what `reports.recent` returns. Stocks marked `reported` had recent numbers.
     """
     past, day = reference(), completed_session(now=now)
     found = {}
@@ -167,9 +178,11 @@ def check_many(tickers, bars, model=None, listed=None, now=None, filed=None, yea
         if len(behind) > OLDEST:
             result |= {"state": "old_prices", "signs": []}
             continue
-        older_signs = _background_signs(ticker, filed, histories, past["background"], calm=not result["signs"])
+        older_signs = _background_signs(ticker, filed, histories, reported, past["background"], calm=not result["signs"])
         if ticker in histories:
             result["year"] = True
+        if reported and ticker in reported["stocks"]:
+            result["reported"] = True
         if listing and listing["listing_deficiency"]:
             result["signs"].append({"sign": "listing", "text": "The exchange lists it as not meeting its rules", "against": AGAINST["listing"]} | past["listing"])
         result["signs"] += older_signs
@@ -184,8 +197,7 @@ def check_many(tickers, bars, model=None, listed=None, now=None, filed=None, yea
             result["estimate"] = judged = float(estimates[ticker])
             at = int(np.digitize(judged, ESTIMATES[1:-1]))
             result["similar"] = past["estimates"][at]
-            if older_signs:
-                held = min(_how_many({s["sign"] for s in older_signs}), 2)
+            if held := min(_how_many({s["sign"] for s in older_signs}), 2):
                 counted = past["background"]["estimates"][held - 1][at]
                 # Among the riskiest stocks the past adds nothing, and a warning must never lower a count.
                 if counted["fell"] > result["similar"]["fell"]:
@@ -199,14 +211,14 @@ def check_many(tickers, bars, model=None, listed=None, now=None, filed=None, yea
     return found
 
 
-def check(ticker, model=None, listed=None, now=None, fetch=market.fetch_bars, filed=None):
+def check(ticker, model=None, listed=None, now=None, fetch=market.fetch_bars, filed=None, reported=None):
     """`check_many` for one stock, with its prices downloaded now."""
     ticker = ticker.strip().lstrip("$").upper()
     validate_ticker(ticker)
     day = completed_session(now=now)
     year, _ = fetch([ticker], str((day - background.KEPT).date()), str((day + pd.Timedelta(days=1)).date()), sleep=lambda seconds: None)
     bars = year[year.date >= day - forward.HISTORY].reset_index(drop=True) if len(year) else year
-    return check_many([ticker], bars, model, listed, now, filed, year if len(year) else None)[ticker]
+    return check_many([ticker], bars, model, listed, now, filed, year if len(year) else None, reported)[ticker]
 
 
 def tools():
@@ -216,7 +228,8 @@ def tools():
 
 def look_up(ticker):
     from .page import saved_halt
-    result = check(ticker, *tools(), filed=sec.recent(completed_session(), sec.beside()))
+    day, folder = completed_session(), sec.beside()
+    result = check(ticker, *tools(), filed=sec.recent(day, folder), reported=reports.recent(day, folder))
     return result | {"halt": saved_halt(result["ticker"])}
 
 
@@ -256,4 +269,6 @@ def text(result):
         lines.append("Its SEC filings were not checked.")
     if rated and "year" not in result:
         lines.append("Its past year was not checked.")
+    if rated and "reported" not in result:
+        lines.append("No recent numbers for its cash or share count.")
     return "\n".join([*lines, "This is not financial advice, and no warning signs does not mean safe."])

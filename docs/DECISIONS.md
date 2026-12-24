@@ -399,9 +399,13 @@ A calm day here has no warning sign of any kind on the page, including the three
 
 **How strong they are.** Weaker than the signs from a stock's past. On calm days 10% fell sharply with neither sign, 13% with only the cash sign, 14% with only the share sign, and 22% with both. This split was looked at after the results, so it is a hint and not a finding.
 
-**What changed after the rules were written.** The files hold no share counts from the cover page. Growth now uses the average share count that each report states for its own period and for the year before. The limit stayed the same, and the change was committed before any result.
+**On the page.** Each sign is named with its own record and the date of the report. One of them alone barely changed how often stocks with the same estimate fell, so it does not raise the rating. Both together count as one more warning, as in decision 34. The counts there are now 14 of 100 with one warning and 22 with two among the calmest stocks, and 20 and 27 in the next group.
 
-**Weak spots.** Months of cash means little for lenders and property funds, whose cash moves for other reasons. A tenth to a fifth of days have no recent number, and those are left out instead of being counted as fine. Companies delisted before late 2026 are missing, as in every test here.
+**One file a quarter.** The page asks the SEC for one file of about 100 MB, a week after each quarter ends, and keeps only the numbers it needs. If that fails it waits a week. This is on top of the one small request a day.
+
+**What changed after the rules were written.** Banks, lenders and funds were left out of the cash sign, because their cash moves for other reasons. That came after the first results but before its own, and the sign passed both ways. Before any result, one source changed too: the files hold no share counts from the cover page. Growth now uses the average share count that each report states for its own period and for the year before. The limit stayed the same, and the change was committed before any result.
+
+**Weak spots.** A tenth to a fifth of days have no recent number, and the page says so instead of counting them as fine. Companies delisted before late 2026 are missing, as in every test here.
 
 ## Hard questions
 

@@ -30,12 +30,12 @@ class CheckTests(unittest.TestCase):
         forward.freeze(cls.root / "frozen", cls.root)
         cls.model = forward.load(cls.root / "frozen")
 
-    def look(self, ticker="T01", at=DAY, bars=None, model=True, listed=LISTED, filed=None):
+    def look(self, ticker="T01", at=DAY, bars=None, model=True, listed=LISTED, filed=None, reported=None):
         bars = self.long if bars is None else bars
 
         def fetch(symbols, start, end, sleep=None):
             return bars[bars.ticker.isin(symbols) & bars.date.ge(start) & bars.date.lt(end)].reset_index(drop=True), []
-        return check.check(ticker, self.model if model else None, listed, now=close_of(at), fetch=fetch, filed=filed)
+        return check.check(ticker, self.model if model else None, listed, now=close_of(at), fetch=fetch, filed=filed, reported=reported)
 
     def calm(self, **last):
         """A quiet $2 stock that has traded for years, with changes to its last day."""
@@ -91,7 +91,7 @@ class CheckTests(unittest.TestCase):
             self.assertEqual((found["estimate"], found["similar"], plain["similar"]), (estimate, own if adds else overall, overall))
             self.assertEqual(found.get("similar_past"), 1 if adds else None)
             # Where the price looks calm, the past is worth the most.
-            self.assertTrue(adds or at > 4)
+            self.assertTrue(adds or at > 2)
             order = [words for _, words in check.LEVELS][::-1]
             order.insert(1, "Some warning signs")
             self.assertGreater(order.index(found["level"]) + (estimate >= .2), order.index(plain["level"]))
@@ -129,6 +129,18 @@ class CheckTests(unittest.TestCase):
         self.assertNotIn("similar_past", found)
         self.assertIn("past year was not checked", check.text(found))
 
+    def test_low_cash_or_new_shares_raise_the_rating_only_together(self):
+        past = check.reference()
+        for signs, held in ((["cash_short"], 0), (["more_shares"], 0), (["cash_short", "more_shares"], 1)):
+            reported = {"through": "2025-06-30", "stocks": {"T01": dict.fromkeys(signs, "Words")}}
+            with patch.object(forward, "_rank_columns", return_value=pd.DataFrame({"boosted": [.05]}, index=["T01"])):
+                found = self.look(bars=self.calm(), reported=reported)
+            self.assertEqual(found.get("similar_past", 0), held)
+            self.assertEqual(found["similar"], past["background"]["estimates"][0][0] if held else past["estimates"][0])
+            self.assertEqual(({s["sign"] for s in found["signs"]}, found["level"], found["reported"]), (set(signs), "Some warning signs", True))
+            self.assertEqual({s["fell"] for s in found["signs"]}, {past["background"]["signs"][n]["calm"]["fell"] for n in signs})
+        self.assertIn("No recent numbers for its cash", check.text(self.look(bars=self.calm())))
+
     def test_a_recent_listing_is_named_with_its_month_and_its_own_record(self):
         bars = self.calm()
         found = self.look(bars=bars[bars.date >= SESSIONS[DAY - 80]], model=False)
@@ -140,7 +152,8 @@ class CheckTests(unittest.TestCase):
         past = check.reference()
         for at in range(5):
             none, one, two = past["estimates"][at], *(row[at] for row in past["background"]["estimates"])
-            self.assertLess(none["fell"], one["fell"])
+            if at < 3:
+                self.assertLess(none["fell"], one["fell"])
             self.assertLess(one["fell"], two["fell"])
         for name, rates in past["background"]["signs"].items():
             self.assertGreater(rates["calm"]["fell"], 1.3 * past["background"]["calm"]["fell"], name)

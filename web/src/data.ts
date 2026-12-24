@@ -27,6 +27,8 @@ export interface Stock {
   cik?: number;
   /** Its past year of prices was looked at. */
   year?: boolean;
+  /** Its cash or share count was in a recent report. */
+  reported?: boolean;
   /** Warnings in its past or filings, 2 meaning two or more. `fell` and `higher` count only days with as many. */
   similar_past?: 1 | 2;
   /** Shares were merged during the chart, so its older prices are not what people paid. */
@@ -68,6 +70,8 @@ export interface Ratings {
   riskiest: string[];
   /** Last date of the SEC filings used, or null when none were. */
   filings_through: string | null;
+  /** Last filing date of the company reports used for cash and share counts, or null when none were. */
+  reports_through: string | null;
   /** Trading stops still in force when the list was read, or null when it could not be. */
   halts: { checked: string; stopped: Record<string, Halt> } | null;
   stocks: Record<string, Stock>;
