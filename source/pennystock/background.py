@@ -50,15 +50,19 @@ def update(bars, day, folder, fetch):
     return kept
 
 
+def _share(lost):
+    return "more than 99%" if lost > .99 else f"{lost:.0%}"
+
+
 def _words(row):
     """{sign: how to say it} for one stock."""
     said = {}
     if row.lost_90:
-        said["lost_90"] = f"Lost {'more than 99%' if row.year < .01 else f'{1 - row.year:.0%}'} of its value in a year"
+        said["lost_90"] = f"Lost {_share(1 - row.year)} of its value in a year"
     if row.new:
         said["new"] = f"Only started trading in {row.listed:%B %Y}"
     if row.doubled_before:
-        said["doubled_before"] = f"Already doubled within days once, in {row.doubled_on:%B %Y}" + (f", and is down {-row.since:.0%} since" if row.since <= -.1 else "")
+        said["doubled_before"] = f"Already doubled within days once, in {row.doubled_on:%B %Y}" + (f", and is down {_share(-row.since)} since" if row.since <= -.1 else "")
     return said
 
 

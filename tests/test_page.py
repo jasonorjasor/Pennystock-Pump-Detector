@@ -107,7 +107,7 @@ class PageTests(unittest.TestCase):
         with self.assertRaisesRegex(FileNotFoundError, "page --demo"):
             page.refresh(self.root / "nothing", self.root / "nowhere", fetch=None)
         filed = {"through": "2025-09-25", "stocks": {t: {"cik": 7, "registered": "2025-09-02"} for t in NAMES}}
-        stopped = {"T01": {"since": "2025-09-02", "why": "The SEC suspended trading in it"}}
+        stopped = {"T01": {"since": "2025-09-02", "why": "the SEC suspended trading in it"}}
         real, demo = self.save("shape", filed=filed, year=self.long, stopped=stopped), [json.loads((page.DEMO / name).read_text(encoding="utf-8")) for name in page.FILES]
         self.assertEqual(set(demo[0]), set(real[0]) | {"demo"})
         self.assertEqual(set(demo[1]), set(real[1]))
@@ -132,6 +132,14 @@ class PageTests(unittest.TestCase):
         self.save("read", stopped={"T01": {"since": "2025-09-02", "why": "Stopped"}})
         self.assertEqual(page.saved_halt("T01", self.root / "read"), {"since": "2025-09-02", "why": "Stopped", "checked": str(SESSIONS[DAY].date())})
         self.assertIsNone(page.saved_halt("T02", self.root / "read"))
+
+    def test_a_repeated_price_on_a_day_without_trades_is_not_a_close(self):
+        bars = self.long.copy()
+        halted = bars.ticker.eq("T01") & bars.date.ge(SESSIONS[DAY - 2])
+        bars.loc[halted, "Volume"] = 0
+        _, chart = self.save("halted", bars=bars, stopped={})
+        self.assertEqual([c is None for c in chart["closes"]["T01"][-4:]], [False, True, True, True])
+        self.assertNotIn(None, chart["closes"]["T02"][-4:])
 
     def test_losing_one_extra_never_costs_the_others(self):
         workspace, day = self.root / "extras" / "workspace", SESSIONS[DAY]

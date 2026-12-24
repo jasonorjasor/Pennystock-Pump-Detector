@@ -104,6 +104,8 @@ class YearTests(unittest.TestCase):
         self.assertEqual(found["SPIKE"], {"doubled_before": f"Already doubled within days once, in {YEAR[155]:%B %Y}, and is down 80% since"})
         self.assertEqual(found["GONE"], {"lost_90": "Lost more than 99% of its value in a year"})
         self.assertEqual(found["PLAIN"], {})
+        spike[-30:] = .01
+        self.assertIn("is down more than 99% since", said(bars("SPIKE", spike))["SPIKE"]["doubled_before"])
 
     def test_the_page_uses_exactly_the_signs_that_passed(self):
         self.assertEqual(set(background.SIGNS), {"lost_90", "new", "doubled_before"})
@@ -137,7 +139,7 @@ class HaltTests(unittest.TestCase):
         feed = """<rss xmlns:ndaq="http://www.nasdaqtrader.com/"><channel><item><ndaq:HaltDate>12/14/2026</ndaq:HaltDate><ndaq:HaltTime>07:00:00.000 </ndaq:HaltTime>
             <ndaq:IssueSymbol>MGN</ndaq:IssueSymbol><ndaq:Market>NASDAQ</ndaq:Market><ndaq:ReasonCode>H10</ndaq:ReasonCode><ndaq:ResumptionDate></ndaq:ResumptionDate>
             <ndaq:ResumptionTradeTime></ndaq:ResumptionTradeTime></item></channel></rss>"""
-        self.assertEqual(halts.current(lambda: feed.encode()), {"MGN": {"since": "2026-12-14", "why": "The SEC suspended trading in it"}})
+        self.assertEqual(halts.current(lambda: feed.encode()), {"MGN": {"since": "2026-12-14", "why": "the SEC suspended trading in it"}})
 
 
 if __name__ == "__main__":

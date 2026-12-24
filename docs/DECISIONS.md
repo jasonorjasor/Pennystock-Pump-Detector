@@ -378,6 +378,8 @@ A calm day here has no warning sign of any kind on the page, because a new sign 
 
 **When it cannot be read.** The list is asked for once in each daily run and the page shows the time. If the request fails, the page says it was not checked. It never reuses an old list, because a stock may have started trading again.
 
+**A bug real stocks showed.** Yahoo repeats the last price on days without a trade, so the chart claimed a closing price for a stock that had not traded for days. Days without a trade are now left off the chart.
+
 **Weak spot.** A stop that begins after the daily run is missing until the next one.
 
 ## Hard questions

@@ -48,7 +48,7 @@ function Stopped({ halt, checked }: { halt: Halt; checked: string }) {
   return (
     <p>
       <strong>
-        {halt.why} on {day(halt.since, { weekday: undefined })}.
+        On {day(halt.since, { weekday: undefined })}, {halt.why}.
       </strong>{" "}
       Until it starts again, nobody who owns it can sell it on an exchange. This was still true on {read}, New
       York time.
@@ -196,12 +196,12 @@ export function Result({
         {halt ? `Trading in ${found.ticker} is stopped.` : headline(found.ticker, stock)}
       </h1>
       {company && <p className="company">{company}</p>}
+      {halt && ratings.halts && <Stopped halt={halt} checked={ratings.halts.checked} />}
       {found.kind === "other" && (
         <p>
           {found.ticker} {found.reason}
         </p>
       )}
-      {halt && ratings.halts && <Stopped halt={halt} checked={ratings.halts.checked} />}
       {stock && checked && !halt && <Meaning stock={stock} usual={ratings.usual} />}
       {/* "It may be halted" adds nothing once that is known. */}
       {stock && (halt ? stock.state !== "old_prices" : !checked) && <p>{stock.message}</p>}

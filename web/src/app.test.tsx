@@ -31,8 +31,8 @@ const ratings: Ratings = {
   halts: {
     checked: "2026-12-22T22:05+00:00",
     stopped: {
-      STUCK: { since: "2026-12-14", why: "The SEC suspended trading in it" },
-      AAPL: { since: "2026-12-22", why: "Trading in it was stopped until the company releases news" },
+      STUCK: { since: "2026-12-14", why: "the SEC suspended trading in it" },
+      AAPL: { since: "2026-12-22", why: "trading in it was stopped until the company releases news" },
     },
   },
   stocks: {
@@ -285,14 +285,14 @@ test("what was looked at is named when nothing was found", async () => {
 test("a stock nobody can sell says so before anything else", async () => {
   await search("STUCK");
   await screen.findByRole("heading", { level: 1, name: "Trading in STUCK is stopped." });
-  screen.getByText("The SEC suspended trading in it on December 14.");
+  screen.getByText("On December 14, the SEC suspended trading in it.");
   screen.getByText(/nobody who owns it can sell it on an exchange\. This was still true on December 22/);
   expect(document.title).toBe("STUCK: trading is stopped");
   expect(screen.queryByText(/may be halted/)).toBeNull();
   cleanup();
   // The same for a rated stock, whose rating stays, and for one this check does not cover.
   window.history.replaceState(null, "", "/");
-  const stopped = { PUMP: { since: "2026-12-22", why: "The exchange stopped trading in it" } };
+  const stopped = { PUMP: { since: "2026-12-22", why: "the exchange stopped trading in it" } };
   const message = "Stocks that looked like PUMP fell sharply 68% of the time.";
   answer({
     "data/ratings.json": {
@@ -309,7 +309,11 @@ test("a stock nobody can sell says so before anything else", async () => {
   window.history.replaceState(null, "", "/?stock=AAPL");
   render(<App />);
   await screen.findByRole("heading", { level: 1, name: "Trading in AAPL is stopped." });
-  screen.getByText("AAPL costs more than this check covers.");
+  expect(document.title).toBe("AAPL: trading is stopped");
+  // The stop comes first, then why there is no rating.
+  const words = document.querySelector("main")?.textContent ?? "";
+  expect(words.indexOf("On December 22, trading in it was stopped")).toBeGreaterThan(0);
+  expect(words.indexOf("AAPL costs more")).toBeGreaterThan(words.indexOf("On December 22, trading"));
 });
 
 test("a list of stopped stocks that could not be read is not taken for an empty one", async () => {

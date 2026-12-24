@@ -147,7 +147,8 @@ def check_many(tickers, bars, model=None, listed=None, now=None, filed=None, yea
             shown = own.tail(65)
             # A reverse split after the first day shown rescales the prices before it.
             merged = bool(shown["Stock Splits"].iloc[1:].between(0, 1, inclusive="neither").any())
-            found[ticker] |= {"closes": shown[["date", "Close"]].reset_index(drop=True), "merged": merged, "state": "too_little_history"}
+            # Yahoo repeats the last price on days without a trade, such as every day of a halt.
+            found[ticker] |= {"closes": shown.loc[shown.Volume > 0, ["date", "Close"]].reset_index(drop=True), "merged": merged, "state": "too_little_history"}
     rows, _ = events.panel(bars, max_price=np.inf, min_dollar_volume=0)
     last = rows[rows.ticker.isin(found)].groupby("ticker").tail(1).set_index("ticker", drop=False)
     if last.empty:
@@ -243,7 +244,7 @@ def text(result):
     """The whole answer for a terminal."""
     lines = [f"{result['ticker']}  {result['company'] or ''}".rstrip()]
     if halt := result.get("halt"):
-        lines.append(f"TRADING IS STOPPED. {halt['why']} on {halt['since']}. Until it starts again, nobody can sell it on an exchange. This was still true on {halt['checked']}.")
+        lines.append(f"TRADING IS STOPPED. On {halt['since']}, {halt['why']}. Until it starts again, nobody can sell it on an exchange. This was still true on {halt['checked']}.")
     if result["state"] == "checked":
         lines.append(f"{result['level'].upper()} (prices through {result['session']})")
     lines.append(message(result))

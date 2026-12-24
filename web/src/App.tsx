@@ -1,16 +1,5 @@
 import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  clean,
-  day,
-  type Found,
-  find,
-  load,
-  outOf100,
-  type Prices,
-  type Ratings,
-  suggest,
-  type Trades,
-} from "./data";
+import { clean, day, find, load, outOf100, type Prices, type Ratings, suggest, type Trades } from "./data";
 import { Game } from "./Game";
 import { Line } from "./Line";
 import { Result } from "./Result";
@@ -57,9 +46,10 @@ export function App() {
   const options = useMemo(() => (ratings ? suggest(ratings, typed) : []), [ratings, typed]);
 
   useEffect(() => {
-    const verdict = (f: Found & { kind: "stock" }) =>
-      f.halt ? "trading is stopped" : (f.stock.level ?? "not rated");
-    document.title = found?.kind === "stock" ? `${found.ticker}: ${verdict(found)}` : TITLE;
+    const known = found?.kind === "stock" || found?.kind === "other" ? found : undefined;
+    const rating = known?.kind === "stock" ? (known.stock.level ?? "not rated") : undefined;
+    const verdict = known?.halt ? "trading is stopped" : rating;
+    document.title = known && verdict ? `${known.ticker}: ${verdict}` : TITLE;
     // Only after a search, so opening the page never jumps.
     if (found && moved.current) {
       window.scrollTo(0, 0);

@@ -16,14 +16,14 @@ NS = "{http://www.nasdaqtrader.com/}"
 # Codes from nasdaqtrader.com/Trader.aspx?id=TradeHaltCodes
 VOLATILITY = {"LUDP", "LUDS", "M"}
 # Halts that can last. Pauses of a few minutes and new listings are left out.
-WHY = {"H10": "The SEC suspended trading in it",
-       "T12": "The exchange stopped trading in it and asked the company for more information",
-       "H4": "The exchange stopped trading in it because the company broke its listing rules",
-       "H9": "The exchange stopped trading in it because the company is behind on its required reports",
-       "H11": "Trading in it was stopped for regulatory reasons",
-       "T6": "The exchange stopped trading in it because of extraordinary market activity",
-       "T1": "Trading in it was stopped until the company releases news",
-       "T2": "Trading in it was stopped while the company releases news"}
+WHY = {"H10": "the SEC suspended trading in it",
+       "T12": "the exchange stopped trading in it and asked the company for more information",
+       "H4": "the exchange stopped trading in it because the company broke its listing rules",
+       "H9": "the exchange stopped trading in it because the company is behind on its required reports",
+       "H11": "trading in it was stopped for regulatory reasons",
+       "T6": "the exchange stopped trading in it because of extraordinary market activity",
+       "T1": "trading in it was stopped until the company releases news",
+       "T2": "trading in it was stopped while the company releases news"}
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS halts (
