@@ -25,11 +25,12 @@ def add_parser(sub):
     count = actions.add_parser("reference", help="Recount the past rates shown by the stock check, after `lab build`")
     sec = actions.add_parser("filings", help="Test whether SEC filings warn early, after `lab build`; needs SEC_CONTACT set to download")
     before = actions.add_parser("past", help="Test whether a stock's age, splits or insiders warn early, after `lab filings`")
-    for parser in (get, build, count, sec, before):
+    own = actions.add_parser("statements", help="Test whether cash, share counts, debts or sales warn early, after `lab past`; needs SEC_CONTACT set to download")
+    for parser in (get, build, count, sec, before, own):
         parser.add_argument("--folder", type=Path, default=MARKET_DIR)
     for parser in (freeze, log, report):
         parser.add_argument("--folder", type=Path, default=forward.FORWARD_DIR)
-    for parser in (get, build, count, sec, before, freeze, log, report, save):
+    for parser in (get, build, count, sec, before, own, freeze, log, report, save):
         parser.add_argument("--workspace", type=Path, default=DEFAULT_WORKSPACE)
 
 
@@ -85,6 +86,11 @@ def run(workspace, lab_action, folder, through=None):
             return got
         found = past.evaluate(folder)
         return {"state": "complete", "results": str(Path(folder) / "past.json"), "useful": [n for n, r in found["signs"].items() if r["useful"]]}
+    if lab_action == "statements":
+        from . import statements
+        statements.download(os.environ.get("SEC_CONTACT"), folder)
+        found = statements.evaluate(folder)
+        return {"state": "complete", "results": str(Path(folder) / "statements.json"), "useful": [n for n, r in found["signs"].items() if r["useful"]]}
     if lab_action == "forward":
         return forward.report(folder)
     results = build(folder)

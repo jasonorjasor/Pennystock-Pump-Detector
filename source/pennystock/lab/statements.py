@@ -1,0 +1,215 @@
+"""Do a company's own numbers warn of a sharp fall before the price shows it?
+
+Paid tools lead with two things the stock check does not cover: how soon a company runs out of cash,
+and how fast it adds shares. Two more are asked by anyone sensible: does it owe more than it owns, and
+does it sell anything? The numbers come from the reports companies file with the SEC, which publishes
+them as one file per quarter.
+
+The four signs, their limits and the pass mark were committed before any of these files was downloaded.
+
+The pass mark is the one in `filings.py`, with two changes. A quiet day here has no warning sign on the
+stock check at all, including the three signs from `past.py`, because a new sign must add to what the
+page already says. Four signs are tested, so each interval is 98.75% wide. Nothing is tuned: each sign
+has one definition, and a sign that fails is not tried again with another.
+
+A report counts from the session after it was filed. Days are only used for a sign when the company's
+latest number is known and at most 270 days old, because "not reported" is not the same as "fine".
+"""
+import json
+import time
+import zipfile
+from concurrent.futures import ProcessPoolExecutor
+from multiprocessing import get_context
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from ..storage import save_json
+from . import MARKET_DIR, filings, past
+
+PAGE = "files/dera/data/financial-statement-data-sets/{}q{}.zip"
+FIRST, LAST = "2023Q2", "2026Q3"  # A year of share counts before the first rated day, to the newest file.
+FRESH = pd.Timedelta(days=270)
+MONTHS, GROWTH, YEAR_AGO = 6, 1.5, (10, 14)  # A year ago is the count closest to 12 months back, from 10 to 14.
+SIGNS = {
+    "cash_short": "Its latest report showed under six months of cash at the pace it was spending",
+    "more_shares": "At least half again as many shares as a year before, with splits taken out",
+    "owes_more": "Its latest report showed it owed more than it owned",
+    "no_sales": "Its latest report showed no sales",
+}
+WIDE = {"quantiles": (.05 / 8, 1 - .05 / 8), "draws": 10_000}
+
+# The first tag a report uses decides. The second half of each list is the international standard (IFRS).
+CASH = ("CashCashEquivalentsAndShortTermInvestments", "CashAndCashEquivalentsAtCarryingValue", "Cash",
+        "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents", "CashAndCashEquivalents")
+INVESTED = ("ShortTermInvestments", "MarketableSecuritiesCurrent", "AvailableForSaleSecuritiesDebtSecuritiesCurrent",
+            "CurrentInvestments", "CurrentFinancialAssets")
+OPERATIONS = ("NetCashProvidedByUsedInOperatingActivities", "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations",
+              "CashFlowsFromUsedInOperatingActivities")
+OWNED = ("StockholdersEquity", "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest",
+         "EquityAttributableToOwnersOfParent", "Equity")
+RESULT = ("NetIncomeLoss", "ProfitLoss", "OperatingIncomeLoss", "ProfitLossFromOperatingActivities")
+SHARES = ("EntityCommonStockSharesOutstanding",)
+# Any line of income counts as sales, including a company's own tags, so only a clear "none" is a sign.
+SALES = r"^(?!Cost|Increase|Proceeds|Payment|Deferred|Gain|Depreciation|Unbilled)(?:.*Revenue.*|(?:Net)?Sales.*|InterestAndDividendIncomeOperating|.*LeaseIncome.*|PremiumsEarnedNet)$"
+NEEDED = {*CASH, *INVESTED, *OPERATIONS, *OWNED, *RESULT, *SHARES}
+
+
+def download(contact, folder=MARKET_DIR, get=filings._get, sleep=time.sleep):
+    """One file per quarter. Finished files are kept and not asked for again; the first refusal ends the run."""
+    if "@" not in (contact or ""):
+        raise ValueError("The SEC asks for a contact email. Set SEC_CONTACT to the address you want to send it.")
+    folder, fetched = Path(folder) / "statements", 0
+    folder.mkdir(parents=True, exist_ok=True)
+    for quarter in pd.period_range(FIRST, LAST, freq="Q"):
+        path = folder / f"{quarter}.zip"
+        if path.exists():
+            continue
+        if fetched:
+            sleep(1)
+        temporary = path.with_suffix(".partial")
+        temporary.write_bytes(get(filings.SITE + PAGE.format(quarter.year, quarter.quarter), contact))
+        temporary.replace(path)
+        fetched += 1
+        print(f"{quarter}: {path.stat().st_size / 1e6:.0f} MB", flush=True)
+    return fetched
+
+
+def read(path, ciks):
+    """The numbers this test needs from one quarter: one row for each number in a report."""
+    with zipfile.ZipFile(path) as files:
+        reports = pd.read_csv(files.open("sub.txt"), sep="\t", usecols=["adsh", "cik", "form", "period", "filed"], dtype={"adsh": str, "form": str})
+        reports = reports[reports.cik.isin(ciks) & reports.period.notna()]
+        wanted, parts = set(reports.adsh), []
+        columns = ["adsh", "tag", "ddate", "qtrs", "uom", "segments", "coreg", "value"]
+        for part in pd.read_csv(files.open("num.txt"), sep="\t", usecols=columns, chunksize=1_000_000, quoting=3,
+                                dtype={"adsh": str, "tag": str, "uom": str, "segments": str, "coreg": str}):
+            part = part[part.adsh.isin(wanted) & part.coreg.isna() & part.value.notna()]
+            parts.append(part[part.tag.isin(NEEDED) | part.tag.str.match(SALES)])
+    numbers = pd.concat(parts, ignore_index=True).drop(columns="coreg").merge(reports, on="adsh")
+    for name in ("period", "filed", "ddate"):
+        numbers[name] = pd.to_datetime(numbers[name].astype("int64").astype(str), format="%Y%m%d")
+    return numbers
+
+
+def _first(numbers, tags):
+    """For each report, the value of the first of `tags` it uses, with its unit."""
+    order = {tag: i for i, tag in enumerate(tags)}
+    own = numbers[numbers.tag.isin(order) & numbers.segments.isna()]
+    own = own.assign(order=own.tag.map(order)).sort_values(["adsh", "order", "uom"], kind="stable")
+    return own.drop_duplicates("adsh").set_index("adsh")[["value", "uom", "qtrs"]]
+
+
+def reports(numbers):
+    """One row per report: when it was filed, what date it describes, and what it says."""
+    about = numbers.drop_duplicates("adsh").set_index("adsh")[["cik", "filed", "period"]]
+    now = numbers[numbers.ddate == numbers.period]
+    held, spent = now[now.qtrs == 0], now[now.qtrs.between(1, 4)]
+    # The longest stretch a report covers, such as nine months in the third quarter.
+    longest = spent.sort_values("qtrs", ascending=False, kind="stable")
+    cash, extra = _first(held, CASH), _first(held[held.tag.isin(INVESTED)], INVESTED)
+    flow = _first(longest[longest.qtrs.eq(longest.groupby(["adsh", "tag"]).qtrs.transform("max"))], OPERATIONS)
+    flow = flow[flow.uom.eq(cash.uom.reindex(flow.index))]
+    extra = extra.value.where(extra.uom.eq(cash.uom.reindex(extra.index))).reindex(cash.index).fillna(0)
+    burned, left = -flow.value / (3 * flow.qtrs), (cash.value + extra).reindex(flow.index)
+    # A company that brings in cash cannot run out at that pace.
+    out = about.assign(months=(left / burned.where(burned > 0)).where(burned > 0, np.inf).where(left.notna()))
+    out["owned"] = _first(held, OWNED).value
+    # Known only for reports with an income statement.
+    told = _first(spent, RESULT).index
+    sold = spent.adsh[spent.tag.str.match(SALES) & spent.value.gt(0)]
+    out["sales"] = pd.Series(told.isin(sold), index=told, dtype="boolean")
+    # Companies with several classes of shares report one count for each and no total.
+    counts = numbers[numbers.tag.isin(SHARES) & numbers.uom.eq("shares") & numbers.value.gt(0)]
+    counts = counts[counts.ddate.eq(counts.groupby("adsh").ddate.transform("max"))]
+    total = counts[counts.segments.isna()].groupby("adsh").value.max()
+    each = counts[counts.segments.notna()].drop_duplicates(["adsh", "segments"]).groupby("adsh").value.sum()
+    out["shares"] = total.combine_first(each)
+    return out.reset_index(drop=True).sort_values(["cik", "filed", "period"], ignore_index=True)
+
+
+def growth(table, splits):
+    """Share count against a year before. `splits` has cik, date and ratio, and older counts are put on today's scale."""
+    counts = table.loc[table.shares.notna(), ["cik", "filed", "period", "shares"]].drop_duplicates(["cik", "filed"], keep="last")
+    pairs = counts.reset_index().merge(counts, on="cik", suffixes=("", "_old"))
+    months = (pairs.filed - pairs.filed_old).dt.days / 30.44
+    pairs = pairs[months.between(*YEAR_AGO)].assign(off=(months - 12).abs()).sort_values("off", kind="stable").drop_duplicates("index")
+    between = pairs[["index", "cik", "filed", "filed_old"]].merge(splits, on="cik")
+    between = between[(between.date > between.filed_old) & (between.date <= between.filed)]
+    ratio = between.groupby("index").ratio.prod().reindex(pairs["index"]).fillna(1).to_numpy()
+    return pd.Series((pairs.shares / (pairs.shares_old * ratio)).to_numpy(), index=pairs["index"]).reindex(table.index)
+
+
+def flags(table, splits):
+    """Each sign as true, false or unknown, for each report."""
+    more = growth(table, splits)
+    return table[["cik", "filed", "period"]].assign(
+        cash_short=(table.months < MONTHS).astype("boolean").where(table.months.notna()),
+        more_shares=(more >= GROWTH).astype("boolean").where(more.notna()),
+        owes_more=(table.owned < 0).astype("boolean").where(table.owned.notna()), no_sales=~table.sales)
+
+
+def attach(days, found, companies):
+    """Add each sign as known the evening before: true, false, or unknown when no recent report says."""
+    base = days.ticker.str.split("~").str[0]
+    out = days.assign(cik=base.map(companies).astype("Int64"), order=np.arange(len(days))).sort_values("session", kind="stable")
+    for name in SIGNS:
+        own = found[found[name].notna()].sort_values(["filed", "period"], kind="stable")
+        # An amended old report does not replace a newer one.
+        own = own[own.period.eq(own.groupby("cik").period.cummax())]
+        own = own.drop_duplicates(["cik", "filed"], keep="last")[["cik", "filed", "period", name]].astype({"cik": "Int64"})
+        known = pd.merge_asof(out[["session", "cik"]].dropna(), own, left_on="session", right_on="filed", by="cik", allow_exact_matches=False)
+        known.index = out.index[out.cik.notna()]
+        out[name] = known[name].where(known.session - known.period <= FRESH).reindex(out.index)
+    return out.sort_values("order").drop(columns=["order", "cik"])
+
+
+def splits(long, companies):
+    own = long[long["Stock Splits"].gt(0)]
+    return pd.DataFrame({"cik": own.ticker.map(companies), "date": own.date, "ratio": own["Stock Splits"]}).dropna().astype({"cik": "int64"})
+
+
+def load(folder=MARKET_DIR):
+    """Every report's numbers, from all downloaded quarters."""
+    folder = Path(folder)
+    saved = folder / "statements" / "reports.parquet"
+    if not saved.exists():
+        ciks, paths = set(_companies(folder).values()), sorted((folder / "statements").glob("*.zip"))
+        with ProcessPoolExecutor(max_workers=4, mp_context=get_context("spawn")) as pool:
+            numbers = pd.concat(pool.map(read, paths, [ciks] * len(paths)), ignore_index=True)
+        reports(numbers).to_parquet(saved, index=False)
+    return pd.read_parquet(saved)
+
+
+def _companies(folder):
+    return json.loads((Path(folder) / "filings" / "companies.json").read_text(encoding="utf-8"))
+
+
+def prepare(folder=MARKET_DIR):
+    """The tested days from `past.py`, up to the last day whose reports are in the files."""
+    folder = Path(folder)
+    days, companies = pd.read_parquet(folder / "past_days.parquet"), _companies(folder)
+    days = days[days.session <= pd.Period(LAST).end_time].reset_index(drop=True)
+    days["quiet"] &= ~days[["new", "lost_90", "doubled_before"]].any(axis=1)
+    return attach(days, flags(load(folder), splits(past.history(folder), companies)), companies)
+
+
+def _judge(path, name):
+    days = pd.read_parquet(path)
+    known = days[days[name].notna()]
+    return {"known": len(known) / len(days)} | filings.judge(known.astype({name: bool}), name, WIDE)
+
+
+def evaluate(folder=MARKET_DIR):
+    folder = Path(folder)
+    days, path = prepare(folder), folder / "statement_days.parquet"
+    days.to_parquet(path, index=False)
+    with ProcessPoolExecutor(max_workers=4, mp_context=get_context("spawn")) as pool:
+        signs = {name: pool.submit(_judge, path, name) for name in SIGNS}
+        signs = {name: part.result() for name, part in signs.items()}
+    quiet = days[days.quiet]
+    result = {"first": str(days.session.min().date()), "last": str(days.session.max().date()), "days": len(days), "stocks": int(days.ticker.nunique()),
+              "fell": float(days.reversal.mean()), "quiet_days": len(quiet), "quiet_fell": float(quiet.reversal.mean()), "signs": signs}
+    save_json(folder / "statements.json", result)
+    return result
