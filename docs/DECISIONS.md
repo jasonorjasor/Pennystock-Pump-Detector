@@ -382,6 +382,27 @@ A calm day here has no warning sign of any kind on the page, because a new sign 
 
 **Weak spot.** A stop that begins after the daily run is missing until the next one.
 
+### 36. Test what companies report about themselves
+
+**Choice.** Four signs from company reports were tested on 391,406 past days, using the free files the SEC publishes each quarter. The signs, their limits and the pass mark were committed before the first download. Two passed.
+
+A calm day here has no warning sign of any kind on the page, including the three from decision 34. "Extra" compares similar days in the same month that the price-only model ranked about the same.
+
+| Sign in the latest report | Fell sharply | Other calm days | Extra, in points (98.75% interval) | Passed |
+|---|---|---|---|---|
+| At least half again as many shares as a year before | 15% | 10% | +3 (1 to 6) | Yes |
+| Under six months of cash at the pace it was spending | 15% | 10% | +3 (0.5 to 5) | Yes |
+| Owed more than it owned | 13% | 10% | +2 (-0.1 to 4) | No |
+| No sales | 12% | 10% | 0 (-2 to 3) | No |
+
+**Would it work in real life?** The first test assumed each number was known the day after it was filed. The SEC publishes the files once a quarter, so the page would learn them up to three months late. The whole test was repeated with that delay, and the same two signs passed by about the same margin.
+
+**How strong they are.** Weaker than the signs from a stock's past. On calm days 10% fell sharply with neither sign, 13% with only the cash sign, 14% with only the share sign, and 22% with both. This split was looked at after the results, so it is a hint and not a finding.
+
+**What changed after the rules were written.** The files hold no share counts from the cover page. Growth now uses the average share count that each report states for its own period and for the year before. The limit stayed the same, and the change was committed before any result.
+
+**Weak spots.** Months of cash means little for lenders and property funds, whose cash moves for other reasons. A tenth to a fifth of days have no recent number, and those are left out instead of being counted as fine. Companies delisted before late 2026 are missing, as in every test here.
+
 ## Hard questions
 
 **Does it still look for pumps?**
