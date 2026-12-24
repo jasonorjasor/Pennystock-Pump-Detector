@@ -51,7 +51,8 @@ jobs:
           echo "Session $day, copies already saved: $saved"
       - name: Save the prices
         id: save
-        if: steps.session.outputs.saved == '0'
+        # A skipped step's missing output also counts as equal to '0', so the skip is checked here too.
+        if: steps.due.outputs.skip == '' && steps.session.outputs.saved == '0'
         env:
           DAY: ${{ steps.session.outputs.day }}
         run: |
@@ -61,7 +62,7 @@ jobs:
             cat out/manifest.json
             echo "done=true" >> "$GITHUB_OUTPUT"
           elif [ "$LAST_TRY" = true ]; then
-            echo "::error::Session $DAY was never saved: prices stayed incomplete until the last try"
+            echo "::error::Session $DAY was never saved: complete prices did not arrive before the next open"
             exit 1
           else
             echo "::warning::Session $DAY is not saved yet: prices are incomplete. A later run will try again."

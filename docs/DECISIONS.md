@@ -209,7 +209,7 @@ The hand-written score loses to plain volatility. The best model beats volatilit
 
 **A second gap.** The next version compared each day with the other days, so it could not see stocks that never arrived. With only 10 of 100 stocks delivered every day, it reported 100%. An outside review found this before anything was logged. Coverage is now measured against the list that was asked for. This is a data check: the model, its features and the registered rules did not change.
 
-**Weak spot.** Such a session is lost. It happened on 1 of the 55 evenings the original study had saved.
+**Weak spot.** Such a session is lost. It happened on 1 of the 55 evenings the original study had saved, and again on December 23, 2026, the live test's first evening. Yahoo had gaps all evening, GitHub started the two morning tries more than six hours late, and by then the next session had opened. The full prices were there, but logging them would have broken the rule.
 
 ### 25. Let any run finish the job
 
