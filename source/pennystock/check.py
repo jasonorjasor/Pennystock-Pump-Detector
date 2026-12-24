@@ -150,10 +150,11 @@ def message(result):
         return f"The last complete prices for {name} are from {result['session']}. It may be halted or delisted."
     if result["state"] == "not_covered":
         return f"{name} {OUTSIDE[result['reason']]}. This check was not tested on stocks like that, so it gives no rating."
+    overall = f"For penny stocks overall it is {result['usual']:.0%}."
     if result["similar"]:
-        return f"Stocks that looked like {name} fell sharply {result['similar']['fell']:.0%} of the time. For penny stocks overall it is {result['usual']:.0%}."
+        return f"Stocks that looked like {name} fell sharply {result['similar']['fell']:.0%} of the time. {overall}"
     if result["signs"]:
-        return f"Its strongest sign was followed by a sharp fall {result['signs'][0]['fell']:.0%} of the time. For penny stocks overall it is {result['usual']:.0%}."
+        return f"Its strongest sign was followed by a sharp fall {result['signs'][0]['fell']:.0%} of the time. {overall}"
     return f"Penny stocks overall still fell sharply {result['usual']:.0%} of the time."
 
 
