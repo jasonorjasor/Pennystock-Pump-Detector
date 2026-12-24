@@ -2,9 +2,11 @@ name: Price backup
 # Saves each session's prices for the live test, in case the main computer is off that day.
 on:
   schedule:
-    # GitHub has started these four hours late, and Yahoo often blanks the newest prices after 00:00 UTC.
-    # So they begin before the close. A run with nothing to do stops within seconds.
+    # GitHub has started these over seven hours late, and Yahoo often blanks the newest prices after 00:00 UTC.
+    # So they begin before the close, and the 04:37 try still beats the next open if it is that late.
+    # A run with nothing to do stops within seconds.
     - cron: '33 17-23 * * 1-5'
+    - cron: '37 4 * * 2-6'
     - cron: '37 8 * * 2-6'
     - cron: '37 11 * * 2-6'  # last try: fails if the session is still missing
   workflow_dispatch:

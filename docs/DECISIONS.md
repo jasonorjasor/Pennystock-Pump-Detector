@@ -219,6 +219,8 @@ The hand-written score loses to plain volatility. The best model beats volatilit
 
 **Why tries start before the close.** On the first evening, GitHub started both scheduled runs about four hours late, after the time when Yahoo often blanks the newest prices. Tries now begin at 17:33 UTC, so a late one still lands in time. A try that arrives while the market is open, or after the work is done, stops within seconds.
 
+**Why one runs at 04:37 UTC.** The next night, the 08:37 and 11:37 tries started more than six hours late, after the market had opened, and that session was lost (decision 24). A try at 04:37 can be more than eight hours late and still finish before the open. It cannot help if Yahoo's prices are still incomplete when it runs.
+
 **Why not a server.** A free server would need an account with a card, updates and monitoring. This job works for a few minutes a day.
 
 **Weak spot.** The cloud and the main computer download prices separately, so small differences are possible. Both run side by side and are compared before the cloud takes over. Until then, the main computer's log is the official one.
