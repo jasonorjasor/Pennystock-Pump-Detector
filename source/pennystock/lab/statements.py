@@ -6,6 +6,10 @@ does it sell anything? The numbers come from the reports companies file with the
 them as one file per quarter.
 
 The four signs, their limits and the pass mark were committed before any of these files was downloaded.
+One source changed after looking at which fields the files hold, still before any link with prices: they
+have no share counts from the cover page, so growth uses the average share count in the income statement.
+Each report states it for its own period and for the same period a year before, on the same footing even
+after a split, because accounting rules require it.
 
 The pass mark is the one in `filings.py`, with two changes. A quiet day here has no warning sign on the
 stock check at all, including the three signs from `past.py`, because a new sign must add to what the
@@ -26,15 +30,15 @@ import numpy as np
 import pandas as pd
 
 from ..storage import save_json
-from . import MARKET_DIR, filings, past
+from . import MARKET_DIR, filings
 
 PAGE = "files/dera/data/financial-statement-data-sets/{}q{}.zip"
-FIRST, LAST = "2023Q2", "2026Q3"  # A year of share counts before the first rated day, to the newest file.
+FIRST, LAST = "2023Q2", "2026Q3"  # A year before the first rated day, to the newest file.
 FRESH = pd.Timedelta(days=270)
-MONTHS, GROWTH, YEAR_AGO = 6, 1.5, (10, 14)  # A year ago is the count closest to 12 months back, from 10 to 14.
+MONTHS, GROWTH = 6, 1.5
 SIGNS = {
     "cash_short": "Its latest report showed under six months of cash at the pace it was spending",
-    "more_shares": "At least half again as many shares as a year before, with splits taken out",
+    "more_shares": "Its latest report showed at least half again as many shares as a year before, splits aside",
     "owes_more": "Its latest report showed it owed more than it owned",
     "no_sales": "Its latest report showed no sales",
 }
@@ -50,9 +54,11 @@ OPERATIONS = ("NetCashProvidedByUsedInOperatingActivities", "NetCashProvidedByUs
 OWNED = ("StockholdersEquity", "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest",
          "EquityAttributableToOwnersOfParent", "Equity")
 RESULT = ("NetIncomeLoss", "ProfitLoss", "OperatingIncomeLoss", "ProfitLossFromOperatingActivities")
-SHARES = ("EntityCommonStockSharesOutstanding",)
-# Any line of income counts as sales, including a company's own tags, so only a clear "none" is a sign.
-SALES = r"^(?!Cost|Increase|Proceeds|Payment|Deferred|Gain|Depreciation|Unbilled)(?:.*Revenue.*|(?:Net)?Sales.*|InterestAndDividendIncomeOperating|.*LeaseIncome.*|PremiumsEarnedNet)$"
+SHARES = ("WeightedAverageNumberOfSharesOutstandingBasic", "WeightedAverageNumberOfShareOutstandingBasicAndDiluted",
+          "WeightedAverageNumberOfDilutedSharesOutstanding", "WeightedAverageShares", "AdjustedWeightedAverageShares")
+# Any line of income counts as sales, including a company's own tags. So do a gross profit and the cost of
+# goods sold, because some companies label their sales line wrongly. Only a clear "none" is a sign.
+SALES = r"^(?:GrossProfit|CostOf(?:Goods|Revenue|Sales|Services).*)$|^(?!Cost|Increase|Proceeds|Payment|Deferred|Gain|Depreciation|Unbilled)(?:.*Revenue.*|(?:Net)?Sales.*|InterestAndDividendIncomeOperating|.*LeaseIncome.*|PremiumsEarnedNet)$"
 NEEDED = {*CASH, *INVESTED, *OPERATIONS, *OWNED, *RESULT, *SHARES}
 
 
@@ -120,33 +126,29 @@ def reports(numbers):
     told = _first(spent, RESULT).index
     sold = spent.adsh[spent.tag.str.match(SALES) & spent.value.gt(0)]
     out["sales"] = pd.Series(told.isin(sold), index=told, dtype="boolean")
-    # Companies with several classes of shares report one count for each and no total.
-    counts = numbers[numbers.tag.isin(SHARES) & numbers.uom.eq("shares") & numbers.value.gt(0)]
-    counts = counts[counts.ddate.eq(counts.groupby("adsh").ddate.transform("max"))]
-    total = counts[counts.segments.isna()].groupby("adsh").value.max()
-    each = counts[counts.segments.notna()].drop_duplicates(["adsh", "segments"]).groupby("adsh").value.sum()
-    out["shares"] = total.combine_first(each)
+    out["growth"] = growth(numbers)
     return out.reset_index(drop=True).sort_values(["cik", "filed", "period"], ignore_index=True)
 
 
-def growth(table, splits):
-    """Share count against a year before. `splits` has cik, date and ratio, and older counts are put on today's scale."""
-    counts = table.loc[table.shares.notna(), ["cik", "filed", "period", "shares"]].drop_duplicates(["cik", "filed"], keep="last")
-    pairs = counts.reset_index().merge(counts, on="cik", suffixes=("", "_old"))
-    months = (pairs.filed - pairs.filed_old).dt.days / 30.44
-    pairs = pairs[months.between(*YEAR_AGO)].assign(off=(months - 12).abs()).sort_values("off", kind="stable").drop_duplicates("index")
-    between = pairs[["index", "cik", "filed", "filed_old"]].merge(splits, on="cik")
-    between = between[(between.date > between.filed_old) & (between.date <= between.filed)]
-    ratio = between.groupby("index").ratio.prod().reindex(pairs["index"]).fillna(1).to_numpy()
-    return pd.Series((pairs.shares / (pairs.shares_old * ratio)).to_numpy(), index=pairs["index"]).reindex(table.index)
+def growth(numbers):
+    """Average shares in a report's newest stretch against the same stretch a year before, from the same report."""
+    counts = numbers[numbers.tag.isin(SHARES) & numbers.uom.eq("shares") & numbers.qtrs.gt(0) & numbers.value.gt(0)]
+    counts = counts.assign(segments=counts.segments.fillna(""), order=counts.tag.map({tag: i for i, tag in enumerate(SHARES)}))
+    now, before = counts[counts.ddate == counts.period], counts[counts.ddate == counts.period - pd.offsets.MonthEnd(12)]
+    pairs = now.merge(before, on=["adsh", "tag", "qtrs", "segments"], suffixes=("", "_old"))
+    # A total wins over single classes of shares, then the preferred tag, then the shortest stretch.
+    pairs["classes"] = pairs.segments.ne("")
+    best = pairs.sort_values(["classes", "order", "qtrs"], kind="stable").drop_duplicates("adsh")
+    pairs = pairs.merge(best[["adsh", "tag", "qtrs", "classes"]], on=["adsh", "tag", "qtrs", "classes"]).drop_duplicates(["adsh", "segments"])
+    total = pairs.groupby("adsh")[["value", "value_old"]].sum()
+    return total.value / total.value_old
 
 
-def flags(table, splits):
+def flags(table):
     """Each sign as true, false or unknown, for each report."""
-    more = growth(table, splits)
     return table[["cik", "filed", "period"]].assign(
         cash_short=(table.months < MONTHS).astype("boolean").where(table.months.notna()),
-        more_shares=(more >= GROWTH).astype("boolean").where(more.notna()),
+        more_shares=(table.growth >= GROWTH).astype("boolean").where(table.growth.notna()),
         owes_more=(table.owned < 0).astype("boolean").where(table.owned.notna()), no_sales=~table.sales)
 
 
@@ -163,11 +165,6 @@ def attach(days, found, companies):
         known.index = out.index[out.cik.notna()]
         out[name] = known[name].where(known.session - known.period <= FRESH).reindex(out.index)
     return out.sort_values("order").drop(columns=["order", "cik"])
-
-
-def splits(long, companies):
-    own = long[long["Stock Splits"].gt(0)]
-    return pd.DataFrame({"cik": own.ticker.map(companies), "date": own.date, "ratio": own["Stock Splits"]}).dropna().astype({"cik": "int64"})
 
 
 def load(folder=MARKET_DIR):
@@ -192,7 +189,7 @@ def prepare(folder=MARKET_DIR):
     days, companies = pd.read_parquet(folder / "past_days.parquet"), _companies(folder)
     days = days[days.session <= pd.Period(LAST).end_time].reset_index(drop=True)
     days["quiet"] &= ~days[["new", "lost_90", "doubled_before"]].any(axis=1)
-    return attach(days, flags(load(folder), splits(past.history(folder), companies)), companies)
+    return attach(days, flags(load(folder)), companies)
 
 
 def _judge(path, name):

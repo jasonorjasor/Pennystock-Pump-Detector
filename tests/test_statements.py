@@ -57,36 +57,36 @@ class StatementTests(unittest.TestCase):
         lost = number("a", "NetIncomeLoss", -5, qtrs=1)
         self.assertIs(self.one(number("a", "StockholdersEquity", -7)).sales, pd.NA)
         self.assertFalse(self.one(lost).sales)
-        self.assertFalse(self.one(lost, number("a", "Revenues", 0, qtrs=1), number("a", "CostOfRevenue", 3, qtrs=1), number("a", "DeferredRevenueCurrent", 9),
+        self.assertFalse(self.one(lost, number("a", "Revenues", 0, qtrs=1), number("a", "Revenues", 3, qtrs=1, ddate=20230331), number("a", "DeferredRevenueCurrent", 9),
                                   number("a", "IncreaseDecreaseInDeferredRevenue", 9, qtrs=1)).sales)
-        for tag in ("Revenues", "RevenueFromContractWithCustomerExcludingAssessedTax", "GrantRevenue", "SalesRevenueNet", "Revenue", "InterestAndDividendIncomeOperating"):
+        for tag in ("Revenues", "RevenueFromContractWithCustomerExcludingAssessedTax", "GrantRevenue", "SalesRevenueNet", "Revenue", "InterestAndDividendIncomeOperating", "GrossProfit", "CostOfRevenue"):
             self.assertTrue(self.one(lost, number("a", tag, 2, qtrs=1)).sales, tag)
         self.assertTrue(self.one(lost, number("a", "Revenues", 2, qtrs=1, segments="ProductOrService=X;")).sales)
 
-    def test_share_classes_are_added_up_but_a_total_wins(self):
-        a, b = (number("a", "EntityCommonStockSharesOutstanding", v, uom="shares", ddate=20240430, segments=f"ClassOfStock={c};") for v, c in ((70, "A"), (30, "B")))
-        self.assertEqual(self.one(a, b).shares, 100)
-        self.assertEqual(self.one(a, b, number("a", "EntityCommonStockSharesOutstanding", 105, uom="shares", ddate=20240430)).shares, 105)
-        self.assertEqual(self.one(a, number("a", "EntityCommonStockSharesOutstanding", 9, uom="shares", ddate=20230430)).shares, 70)
+    def test_growth_compares_the_same_stretch_within_one_report(self):
+        def shares(value, year, qtrs=1, tag="WeightedAverageNumberOfSharesOutstandingBasic", segments=None):
+            return number("a", tag, value, ddate=year * 10_000 + 331, qtrs=qtrs, uom="shares", segments=segments)
+        self.assertEqual(self.one(shares(160, 2024), shares(100, 2023)).growth, 1.6)
+        # The newest quarter wins over nine months, and a total over its parts.
+        self.assertEqual(self.one(shares(150, 2024, 3), shares(100, 2023, 3), shares(300, 2024), shares(100, 2023)).growth, 3)
+        a, b = "ClassOfStock=A;", "ClassOfStock=B;"
+        classes = [shares(90, 2024, segments=a), shares(50, 2023, segments=a), shares(30, 2024, segments=b), shares(30, 2023, segments=b)]
+        self.assertEqual(self.one(*classes).growth, 1.5)
+        self.assertEqual(self.one(*classes, shares(200, 2024), shares(100, 2023)).growth, 2)
+        # Nothing to compare with: another length, another year, or no shares before.
+        for other in (shares(100, 2023, 3), shares(100, 2022), shares(0, 2023), shares(100, 2023, tag="WeightedAverageShares")):
+            self.assertTrue(np.isnan(self.one(shares(160, 2024), other).growth))
+        found = statements.flags(pd.concat([self.one(shares(v, 2024), shares(100, 2023)).to_frame().T for v in (149, 150)]).infer_objects().astype({"sales": "boolean"}))
+        self.assertEqual(found.more_shares.tolist(), [False, True])
+
+    def test_february_ends_match_across_a_leap_year(self):
+        numbers = [number("a", "WeightedAverageNumberOfSharesOutstandingBasic", v, ddate=d, qtrs=4, uom="shares") for v, d in ((20, 20240229), (10, 20230228))]
+        self.assertEqual(self.table([("a", 1, 20240229, 20240510)], numbers).growth[0], 2)
 
     def test_only_known_companies_are_read(self):
         numbers = [number("a", "StockholdersEquity", -7), number("b", "StockholdersEquity", 8)]
         table = self.table([("a", 1, 20240331, 20240510), ("b", 2, 20240331, 20240511)], numbers, ciks=[2])
         self.assertEqual((table.cik.tolist(), table.owned.tolist()), ([2], [8]))
-
-    def counts(self, *rows):
-        return pd.DataFrame([{"cik": 1, "filed": pd.Timestamp(f), "period": pd.Timestamp(f) - pd.Timedelta(days=40), "shares": s, "months": np.nan, "owned": np.nan, "sales": pd.NA}
-                             for f, s in rows]).astype({"sales": "boolean"})
-
-    def test_growth_is_against_a_year_before_with_splits_taken_out(self):
-        table = self.counts(("2023-05-10", 100), ("2023-08-10", 110), ("2024-05-12", 160), ("2024-08-10", 30))
-        none = pd.DataFrame({"cik": [], "date": pd.to_datetime([]), "ratio": []}).astype({"cik": "int64"})
-        np.testing.assert_allclose(statements.growth(table, none), [np.nan, np.nan, 1.6, 30 / 110])
-        merged = pd.DataFrame({"cik": [1, 2, 1], "date": pd.to_datetime(["2024-06-20", "2024-06-20", "2023-01-05"]), "ratio": [.1, .5, .1]})
-        np.testing.assert_allclose(statements.growth(table, merged), [np.nan, np.nan, 1.6, 30 / 11])
-        found = statements.flags(table, merged)
-        self.assertEqual(found.more_shares.tolist(), [pd.NA, pd.NA, True, True])
-        self.assertTrue(found[["cash_short", "owes_more", "no_sales"]].isna().all(axis=None))
 
     def test_a_report_counts_from_the_session_after_filing_until_it_is_old(self):
         found = pd.DataFrame({"cik": [1, 1, 1], "filed": pd.to_datetime(["2024-05-10", "2024-08-09", "2024-08-20"]),
