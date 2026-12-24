@@ -1,4 +1,5 @@
 """`observatory.py lab ...`: market history, the results built from it, and the forward test."""
+import os
 from concurrent.futures import ProcessPoolExecutor
 from multiprocessing import get_context
 from pathlib import Path
@@ -22,11 +23,12 @@ def add_parser(sub):
     save = actions.add_parser("capture", help="Save the latest session's prices, sealed; run by the backup")
     save.add_argument("--folder", type=Path, default=backup.FOLDER)
     count = actions.add_parser("reference", help="Recount the past rates shown by the stock check, after `lab build`")
-    for parser in (get, build, count):
+    sec = actions.add_parser("filings", help="Test whether SEC filings warn early, after `lab build`; needs SEC_CONTACT set to download")
+    for parser in (get, build, count, sec):
         parser.add_argument("--folder", type=Path, default=MARKET_DIR)
     for parser in (freeze, log, report):
         parser.add_argument("--folder", type=Path, default=forward.FORWARD_DIR)
-    for parser in (get, build, count, freeze, log, report, save):
+    for parser in (get, build, count, sec, freeze, log, report, save):
         parser.add_argument("--workspace", type=Path, default=DEFAULT_WORKSPACE)
 
 
@@ -68,6 +70,13 @@ def run(workspace, lab_action, folder, through=None):
     if lab_action == "reference":
         from ..check import build_reference
         return build_reference(folder, workspace)
+    if lab_action == "filings":
+        from . import filings
+        panel = pd.read_parquet(Path(folder) / "panel.parquet", columns=["session", "ticker"])
+        filings.download(os.environ.get("SEC_CONTACT"), panel.ticker.unique(), panel.session.max(), folder)
+        found = filings.evaluate(folder)
+        return {"state": "complete", "results": str(Path(folder) / "filings.json"), "useful": [n for n, r in found["signs"].items() if r["useful"]],
+                "model_improved": found["model"]["useful"]}
     if lab_action == "forward":
         return forward.report(folder)
     results = build(folder)

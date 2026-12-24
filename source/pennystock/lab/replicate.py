@@ -9,12 +9,12 @@ import pandas as pd
 BLOCK = 20  # Sessions per time block. Ten-session outcomes overlap, so neighbours are not independent.
 
 
-def interval(frame, value, by, draws=2000, seed=11):
-    """95% interval for a mean, resampling whole clusters."""
+def interval(frame, value, by, draws=2000, seed=11, quantiles=(.025, .975)):
+    """Interval for a mean, 95% unless told otherwise, resampling whole clusters."""
     sums = frame.groupby(by)[value].agg(["sum", "size"]).to_numpy(float)
     picks = np.random.default_rng(seed).multinomial(len(sums), np.full(len(sums), 1 / len(sums)), size=draws)
     totals = picks @ sums
-    return [float(x) for x in np.quantile(totals[:, 0] / totals[:, 1], [.025, .975])]
+    return [float(x) for x in np.quantile(totals[:, 0] / totals[:, 1], quantiles)]
 
 
 def widest(frame, value, **options):
