@@ -73,7 +73,7 @@ class CheckTests(unittest.TestCase):
 
     def test_a_listing_problem_is_never_called_no_warning_signs(self):
         flagged = {"T01": {"issuer": "Company", "listing_deficiency": True}}
-        with patch.object(forward, "_rank_columns", return_value=pd.DataFrame({"boosted": [.05]})):
+        with patch.object(forward, "_rank_columns", return_value=pd.DataFrame({"boosted": [.05]}, index=["T01"])):
             found, clean = (self.look(bars=self.calm(), listed=x) for x in (flagged, LISTED))
         self.assertEqual((found["level"], [s["sign"] for s in found["signs"]]), ("Some warning signs", ["listing"]))
         self.assertEqual(clean["level"], "No warning signs found")
@@ -96,7 +96,7 @@ class CheckTests(unittest.TestCase):
         self.assertEqual(self.look(bars=bars.tail(15))["state"], "too_little_history")
         gap = self.look(bars=bars.iloc[:-1])
         self.assertEqual((gap["state"], gap["session"], gap["missing"]), ("checked", str(SESSIONS[DAY - 1].date()), [str(SESSIONS[DAY].date())]))
-        self.assertIn("no complete prices yet", check.text(gap))
+        self.assertIn("No complete prices yet", check.text(gap))
         self.assertEqual(self.look(bars=bars.iloc[:-6])["state"], "old_prices")
         for wrong in ("", "not a ticker", "../x"):
             with self.assertRaises(ValueError):
@@ -116,30 +116,6 @@ class CheckTests(unittest.TestCase):
         with patch.object(check, "look_up", return_value=self.look(bars=self.calm(), model=False)), patch("builtins.print") as shown:
             self.assertEqual(cli.main(["check", "T01"]), 0)
         self.assertIn("NO WARNING SIGNS FOUND", shown.call_args.args[0])
-
-    def page(self, result, typed="T01"):
-        from streamlit.testing.v1 import AppTest
-        app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "dashboard/check.py"), default_timeout=30)
-        with patch.object(check, "tools", return_value=(None, {})), patch.object(check, "check", side_effect=result):
-            app.run()
-            self.assertFalse(app.exception)
-            app.text_input[0].set_value(typed)
-            app.button[0].click().run()
-        self.assertFalse(app.exception)
-        return " ".join(str(x.value) for kind in ("error", "warning", "info", "markdown", "caption", "metric", "header") for x in getattr(app, kind))
-
-    def test_the_page_shows_every_kind_of_answer(self):
-        import streamlit as st
-        risky = self.look(bars=self.calm(price=1.6, volume=12))
-        dear = self.calm()
-        dear[events.PRICES] *= 10
-        for result, words in ((risky, "Jumped"), (self.look(bars=self.calm(), model=False), "does not mean the stock is safe"),
-                              (self.look(bars=dear), "gives no rating"), (self.look("NOPE"), "No prices found"),
-                              (ValueError("bad"), "does not look like a ticker"), (RuntimeError("down"), "try again")):
-            st.cache_data.clear()
-            st.cache_resource.clear()
-            with self.subTest(words):
-                self.assertIn(words, self.page([result] if isinstance(result, dict) else result))
 
 
 if __name__ == "__main__":

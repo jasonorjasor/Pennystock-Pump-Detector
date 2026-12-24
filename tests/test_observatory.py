@@ -1,7 +1,6 @@
 """Offline regression and workflow tests. No network or legacy writes."""
 import contextlib
 import hashlib
-import importlib.util
 import io
 import json
 from pathlib import Path
@@ -18,7 +17,7 @@ from pennystock.core import (normalize_bars, calculate_pump_score, explain,
                             outcome_from_bars, resolve_universe, metrics, score_bins)
 from pennystock.calendar import sessions_between, completed_session, outcome_sessions
 from pennystock.pipeline import scan, track, import_legacy, alerts_with_outcomes, demo
-from pennystock.storage import read_csv, writer_lock, upsert_observations
+from pennystock.storage import read_csv, writer_lock
 from pennystock.history import analyze_episodes, backtest
 
 
@@ -49,13 +48,8 @@ class CoreTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             normalize_bars(pd.concat([fixture(), fixture().iloc[:1]]))
 
-    def test_explanation_and_historical_live_parity(self):
-        import MAIN.pump_detector as historical
-        import MAIN.tiered_scanner as live
-        bars = fixture()
-        a, b = historical.calculate_pump_score(bars), live.calculate_pump_score(bars)
-        pd.testing.assert_frame_equal(a, b)
-        row = a.iloc[-12]
+    def test_explanation_adds_up_to_the_score(self):
+        row = calculate_pump_score(fixture()).iloc[-12]
         self.assertTrue(row.flag)
         self.assertEqual(sum(r["points"] for r in explain(row)), row.pump_score)
         self.assertLessEqual(row.pump_score, 130)

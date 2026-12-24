@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "source"))
 from pennystock.cli import daily
 from pennystock.discovery import (ACTIVE_LIMIT, change_candidate, discovery_features,
     discover, initialize_registry, parse_directory, read_registry)
-from pennystock.study import record_baselines, study_report, track_baselines
+from pennystock.study import study_report
 from pennystock.pipeline import scan
 
 

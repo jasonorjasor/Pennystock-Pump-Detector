@@ -6,7 +6,7 @@ import pandas as pd
 from . import SCORE_VERSION, OUTCOME_VERSION
 from .calendar import completed_session, sessions_between, outcome_sessions
 from .core import calculate_pump_score, outcome_from_bars
-from .pipeline import fetch_bars, load_watchlist, utcnow
+from .pipeline import fetch_bars, utcnow
 from .storage import ROOT, save_csv, save_json, latest_historical_run
 
 DEFAULT_TICKERS = "FEMY NAKA MBRX AGL CHGG IXHL MODD PSNY SHOT IPSC AIRE OPI NWTN SGMO ACET PPBT AZI MOBX PCSA CENN ARBK ICCM LBGJ PRPL VRME ATCH ORIS PFSA HBIO XHLD VSEE EHGO".split()

@@ -1,0 +1,6 @@
+# Likely mistakes only, not style. Run: ruff check
+line-length = 150
+
+[lint]
+select = ["E9", "F", "B", "PLE"]
+ignore = ["B905"]

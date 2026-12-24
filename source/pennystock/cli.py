@@ -60,15 +60,28 @@ def daily(workspace=DEFAULT_WORKSPACE, session=None, prices_dir=None, watchlist=
 
 def _log_model_picks(workspace, attempts=3):
     """Run the forward test if one is registered. A failure here never fails the daily job."""
-    from .lab import backup, forward
+    from .lab import backup, forward, market
     if not (forward.FORWARD_DIR / "registration.json").exists():
         return None
     # Only the main computer holds the key that opens the backup.
-    backed_up = backup.KEY_FILE.exists()
+    backed_up, kept = backup.KEY_FILE.exists(), {}
+
+    def fetch(names, start, end):
+        bars, failed = market.fetch_bars(names, start, end)
+        kept.update(names=names, bars=bars)
+        return bars, failed
     try:
-        status = forward.log_picks(workspace=workspace, attempts=attempts, saved=backup.saved_session if backed_up else None)
+        status = forward.log_picks(workspace=workspace, attempts=attempts, saved=backup.saved_session if backed_up else None, fetch=fetch)
     except Exception as exc:
         status = {"state": "failed", "error": f"{type(exc).__name__}: {exc}"}
+    # The page rates every stock from the prices just downloaded. A rerun of a logged session has only a few of them.
+    if backed_up and "bars" in kept and status["state"] != "already_logged":
+        try:
+            from . import page
+            from .discovery import read_registry
+            status["page"] = page.save(kept["bars"], kept["names"], forward.load(), read_registry(workspace))
+        except Exception as exc:
+            status["page"] = f"failed ({type(exc).__name__}: {exc})"
     if backed_up:
         try:
             status["backup_through"] = backup.last_saved()
@@ -192,6 +205,11 @@ def main(argv=None):
     add_cloud(sub)
     look = sub.add_parser("check", help="Look one stock up before buying it")
     look.add_argument("ticker")
+    page = sub.add_parser("page", help="Open the stock check page, on this computer only")
+    page.add_argument("--port", type=int, default=8600)
+    page.add_argument("--update", action="store_true", help="Download prices and rate every stock first; the daily run also does this")
+    page.add_argument("--demo", action="store_true", help="Show made-up companies; needs no downloads")
+    page.add_argument("--no-open", action="store_true", help="Do not open a browser")
     args = vars(parser.parse_args(argv))
     command = args.pop("command")
     try:
@@ -201,6 +219,9 @@ def main(argv=None):
         if command == "check":
             from .check import look_up, text
             result = text(look_up(**args))
+        elif command == "page":
+            from .page import command as open_page
+            result = open_page(**args)
         elif command == "candidates":
             from .discovery import change_candidate, list_candidates, revalidate
             action = args.pop("candidate_command")

@@ -19,6 +19,7 @@ __pypackages__/
 # Packaging and test output
 build/
 dist/
+node_modules/
 *.egg-info/
 *.egg
 .coverage

@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "source"))
 from pennystock.research import (attention_queue, readiness, research_readiness,
                                  review_evaluation, combined_classification)
 from pennystock.social import (import_payload, parse_import, preview_import, read_state,
-                               social_demo, timestamp)
+                               social_demo)
 
 
 class ResearchTests(unittest.TestCase):

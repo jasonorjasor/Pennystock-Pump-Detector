@@ -6,6 +6,7 @@
 !source
 !dashboard
 !tests
+!web/demo
 source/MAIN/watchlist.txt
 **/__pycache__
 **/*.key

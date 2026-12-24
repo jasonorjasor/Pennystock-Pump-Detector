@@ -22,7 +22,7 @@ LEVELS = [(.5, "Very high risk"), (.3, "High risk"), (.2, "Raised risk"), (0, "N
 
 
 OUTSIDE = {"price": "costs more than $5", "volume": "trades less than $250,000 on a typical day, so selling it could be hard",
-           "listing": "is not in the lists of U.S. exchange stocks. It may trade over the counter, where many pump-and-dump schemes happen"}
+           "listing": "is not in the lists of ordinary shares on U.S. exchanges. It may be a fund, or trade over the counter, where many pump-and-dump schemes happen"}
 
 
 def _run_up(rows):
@@ -84,50 +84,64 @@ def listings(workspace=DEFAULT_WORKSPACE):
     return {r["symbol"]: r for r in read_registry(workspace)["identities"]}
 
 
+def check_many(tickers, bars, model=None, listed=None, now=None):
+    """{ticker: what stands out on its latest finished trading day}, from prices already downloaded."""
+    past, day = reference(), completed_session(now=now)
+    found = {}
+    for ticker in tickers:
+        listing = (listed or {}).get(ticker)
+        found[ticker] = {"ticker": ticker, "company": listing["issuer"] if listing else None, "due": str(day.date()), "usual": past["all"]["fell"],
+                         "on_exchange": bool(listing) if listed else None, "signs": [], "similar": None, "state": "no_prices"}
+    if not len(bars):
+        return found
+    # Bars cut off by `repair` are on another price scale, so the chart leaves them out.
+    for ticker, own in events.repair(bars)[0].groupby("ticker"):
+        if ticker in found:
+            found[ticker] |= {"closes": own[["date", "Close"]].tail(65).reset_index(drop=True), "state": "too_little_history"}
+    rows, _ = events.panel(bars, max_price=np.inf, min_dollar_volume=0)
+    last = rows[rows.ticker.isin(found)].groupby("ticker").tail(1).set_index("ticker", drop=False)
+    if last.empty:
+        return found
+    estimates = forward._rank_columns(last, model).boosted if model is not None else None
+    for name, reached in steps(last).items():
+        measure, _, words = SIGNS[name]
+        for ticker, value, step in zip(last.index, measure(last), reached):
+            if step:
+                found[ticker]["signs"].append({"sign": name, "text": words(float(value))} | past["signs"][name][step - 1])
+    for ticker, session, price, dollars in zip(last.index, last.session, last.price, last.dollar_volume):
+        result, listing = found[ticker], (listed or {}).get(ticker)
+        behind = sessions_between(session, day)[1:]
+        result |= {"session": str(session.date()), "price": float(price), "missing": [str(d.date()) for d in behind]}
+        if len(behind) > OLDEST:
+            result |= {"state": "old_prices", "signs": []}
+            continue
+        if listing and listing["listing_deficiency"]:
+            result["signs"].append({"sign": "listing", "text": "The exchange lists it as not meeting its rules"} | past["listing"])
+        result["signs"].sort(key=lambda s: -s["fell"])
+        reason = "price" if price > events.MAX_PRICE else "volume" if dollars < events.MIN_DOLLAR_VOLUME else \
+            "listing" if result["on_exchange"] is False else None
+        if reason:
+            result |= {"state": "not_covered", "reason": reason}
+            continue
+        result["state"] = "checked"
+        if estimates is not None:
+            result["estimate"] = judged = float(estimates[ticker])
+            result["similar"] = past["estimates"][int(np.digitize(judged, ESTIMATES[1:-1]))]
+        else:
+            # Without the model, the strongest single sign decides.
+            judged = max((s["fell"] for s in result["signs"]), default=0)
+        level = next(words for floor, words in LEVELS if judged >= floor)
+        result["level"] = "Some warning signs" if level == LEVELS[-1][1] and result["signs"] else level
+    return found
+
+
 def check(ticker, model=None, listed=None, now=None, fetch=market.fetch_bars):
-    """What stands out about one stock, on its latest finished trading day."""
+    """`check_many` for one stock, with its prices downloaded now."""
     ticker = ticker.strip().lstrip("$").upper()
     validate_ticker(ticker)
-    past, day = reference(), completed_session(now=now)
-    listing = (listed or {}).get(ticker)
-    result = {"ticker": ticker, "company": listing["issuer"] if listing else None, "due": str(day.date()), "usual": past["all"]["fell"],
-              "on_exchange": bool(listing) if listed else None, "signs": [], "similar": None}
+    day = completed_session(now=now)
     bars, _ = fetch([ticker], str((day - forward.HISTORY).date()), str((day + pd.Timedelta(days=1)).date()), sleep=lambda seconds: None)
-    if not len(bars):
-        return result | {"state": "no_prices"}
-    result["closes"] = events.repair(bars)[0][["date", "Close"]].tail(65).reset_index(drop=True)
-    rows, _ = events.panel(bars, max_price=np.inf, min_dollar_volume=0)
-    if not len(rows):
-        return result | {"state": "too_little_history"}
-    last = rows.tail(1)
-    row = last.iloc[0]
-    behind = sessions_between(row.session, day)[1:]
-    result |= {"session": str(row.session.date()), "price": float(row.price), "missing": [str(d.date()) for d in behind]}
-    if len(behind) > OLDEST:
-        return result | {"state": "old_prices"}
-    for name, reached in steps(last).items():
-        if reached[0]:
-            measure, _, words = SIGNS[name]
-            result["signs"].append({"sign": name, "text": words(float(measure(last).iloc[0]))} | past["signs"][name][reached[0] - 1])
-    if listing and listing["listing_deficiency"]:
-        result["signs"].append({"sign": "listing", "text": "The exchange lists it as not meeting its rules"} | past["listing"])
-    result["signs"].sort(key=lambda s: -s["fell"])
-    reason = "price" if row.price > events.MAX_PRICE else "volume" if row.dollar_volume < events.MIN_DOLLAR_VOLUME else \
-        "listing" if result["on_exchange"] is False else None
-    if reason:
-        return result | {"state": "not_covered", "reason": reason}
-    if model is not None:
-        estimate = float(forward._rank_columns(last, model).boosted.iloc[0])
-        result["estimate"] = estimate
-        result["similar"] = past["estimates"][int(np.digitize(estimate, ESTIMATES[1:-1]))]
-        level = next(words for floor, words in LEVELS if estimate >= floor)
-    else:
-        # Without the model, the strongest single sign decides.
-        strongest = max((s["fell"] for s in result["signs"]), default=0)
-        level = next(words for floor, words in LEVELS if strongest >= floor)
-    if level == LEVELS[-1][1] and result["signs"]:
-        level = "Some warning signs"
-    return result | {"state": "checked", "level": level}
+    return check_many([ticker], bars, model, listed, now)[ticker]
 
 
 def tools():
@@ -167,5 +181,5 @@ def text(result):
     rated = result["state"] == "checked"
     lines += [f"  - {s['text']}." + (f" Fell sharply after this: {s['fell']:.0%}" if rated else "") for s in result["signs"]]
     if result.get("missing"):
-        lines.append(f"Yahoo has no complete prices yet for: {', '.join(result['missing'])}")
+        lines.append(f"No complete prices yet for: {', '.join(result['missing'])}")
     return "\n".join([*lines, "This is not financial advice, and no warning signs does not mean safe."])

@@ -1,19 +1,35 @@
 # Microcap Observatory
 
-A local research application for finding unusual activity in low-priced U.S. equities, reviewing candidates, and measuring fixed-session outcomes. Market and social evidence remain separate and inspectable. Scores describe unusual observations; they are not fraud probabilities or trading recommendations.
+Warns people about penny-stock traps before they buy. Type in a ticker and see what looks risky, how often similar stocks fell sharply, and what to ask yourself first. It is not a tool for making money.
 
-It exists to warn people about penny-stock traps before they buy. It is not a tool for making money.
+![The stock check page, showing a made-up company rated very high risk: 81 of 100 similar stocks fell sharply, against 21 of 100 overall](docs/stock-check.jpg)
+
+| Part | Built with |
+|---|---|
+| The page | React and TypeScript in [`web/`](web/), tested with Vitest |
+| The rating | A scikit-learn model trained on two years of the whole market, then frozen and [registered](docs/forward_test_registration.json) before its live test |
+| The daily work | Python and pandas, run on a schedule, with a Docker image and an encrypted price backup on GitHub Actions |
+
+Scores describe unusual activity. They are not fraud probabilities or trading recommendations. [Decisions](docs/DECISIONS.md) explains why each part works this way, and where it is weak.
 
 ## Check a stock before you buy it
 
+The page needs [Node 24](https://nodejs.org) once, to build it. The demo uses made-up companies and downloads nothing.
+
 ```powershell
-.\.venv\Scripts\python.exe -m streamlit run dashboard/check.py    # a page with one box: type a ticker
-.\.venv\Scripts\python.exe observatory.py check ABCD               # the same answer as text
+npm --prefix web ci
+npm --prefix web run build
+.\.venv\Scripts\python.exe observatory.py page --demo
 ```
 
-It shows what stands out about the stock, and how often stocks that looked the same fell sharply within ten trading days.
+With real stocks, after setting up as described under "Start here" and running `discover` once:
 
-- The rating comes from the frozen live-test model, which is only read. Every percentage is a count from 272,034 past days the model had not been trained on.
+```powershell
+.\.venv\Scripts\python.exe observatory.py page          # rates every stock the first time; `daily` keeps it current
+.\.venv\Scripts\python.exe observatory.py check ABCD    # one stock, as text
+```
+
+- Every percentage is a count from 272,034 past days the model had not been trained on.
 - Each warning sign is shown with its own record. Of stocks that had just doubled in six days, 71% soon fell sharply, against 21% overall.
 - It gives no rating to stocks it was not tested on: over $5, thinly traded, or not on a U.S. exchange.
 - It never calls a stock safe. The best answer it gives is "no warning signs found".
@@ -119,7 +135,7 @@ python observatory.py backtest --start 2025-01-01 --end 2025-11-07 --tickers FEM
 
 Live commands download data from Yahoo through yfinance. An old historical run supplies old tiers; create a new historical run when refreshing the monitored universe. Historical replays are retrospective, not proof of out-of-sample prediction. `--prices-dir` on scan, track, or backtest reads local `TICKER.csv` or `TICKER/signals.csv` instead of downloading.
 
-The existing `source/MAIN/` scripts remain compatibility entrypoints. Historical analysis now writes a new v2 run with `MASTER_OUTCOMES.csv`, `ACTIVITY_EPISODES.csv`, and descriptive intervals. Old pump-named CSVs, PNG reports, and automatic cycle-prediction claims are not regenerated.
+Historical analysis writes a new v2 run with `MASTER_OUTCOMES.csv`, `ACTIVITY_EPISODES.csv`, and descriptive intervals.
 
 ## Market lab
 
@@ -219,11 +235,7 @@ See [Decisions](docs/DECISIONS.md) for why it works this way and where it is wea
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-The suite runs offline on fixed data, including the market lab, missed-session recovery, the social tracker, Streamlit interaction, discovery ranking, review gates, universe snapshots, social coverage, and repeatable daily runs. Local validation used Python 3.14.3. CI runs on Python 3.12 and 3.14 and inside the Docker image. `requirements.lock` pins every package with hashes for Python 3.14; `requirements-tested.txt` lists only the direct ones.
-
-## Legacy code
-
-The scripts under `source/MAIN/` and old run artifacts are retained for historical review. They are not the current workflow. Use `observatory.py` commands documented above.
+The suite runs offline on fixed data, including the market lab, missed-session recovery, the social tracker, Streamlit interaction, discovery ranking, review gates, universe snapshots, social coverage, and repeatable daily runs. Local validation used Python 3.14.3. The page has its own tests: `npm --prefix web test`. CI runs on Python 3.12 and 3.14, inside the Docker image, and on the page. `requirements.lock` pins every package with hashes for Python 3.14; `requirements-tested.txt` lists only the direct ones.
 
 ## License
 

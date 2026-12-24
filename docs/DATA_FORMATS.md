@@ -86,6 +86,10 @@ Publication time must not exceed collection time. Collection time must not excee
 
 Posts are deduplicated by source, source post ID, and query scope. Conflicting content under the same identity rejects the batch. Normalized storage keeps a salted author hash rather than the supplied raw author identifier. Ambiguous and multi-ticker posts remain available for review but are excluded from ticker scores.
 
+## Stock check page
+
+`runs/ratings/ratings.json` holds one entry per stock: its state, level, warning signs, and the past rates behind them. `runs/ratings/prices.json` holds the last 65 closes for the chart. They are separate because ratings may be shared, but Yahoo's prices may not. `web/demo/` has the same two files for made-up companies, and a test keeps their fields the same. The page's types are in `web/src/data.ts`.
+
 ## Local-only files
 
 The following are excluded from Git:

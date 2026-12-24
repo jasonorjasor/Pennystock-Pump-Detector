@@ -1,5 +1,4 @@
 import copy
-from datetime import timedelta
 import json
 from pathlib import Path
 import sys
@@ -8,8 +7,8 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "source"))
-from pennystock.social import (coverage_status, features, import_payload, read_state,
-                               resolve, social_demo, social_features, timestamp,
+from pennystock.social import (features, import_payload, read_state,
+                               resolve, social_demo, timestamp,
                                timeline, universe_init, universe_update)
 from pennystock.storage import save_csv
 import pandas as pd

@@ -241,6 +241,30 @@ The hand-written score loses to plain volatility. The best model beats volatilit
 
 **Weak spot.** Prices arrive after the close, so a stock jumping today is not caught until tomorrow. Most stocks sold over the counter are not covered, and that is where many schemes happen.
 
+### 28. A React page with no server behind it
+
+**Choice.** The stock check is a React and TypeScript page. Python rates every stock once a day and saves two files, which the page reads.
+
+**Why not Streamlit.** The first version used it, and it worked. But it took about 8 seconds to open and 2 to 3 for each lookup, and it allowed little control over the design. It is a good tool for a private dashboard, which is where it is still used. This page is for people who have never heard of the project.
+
+**Why no server.** The rating uses finished trading days only, so it does not change until the next close. A server such as FastAPI would work out the same answer again for every visitor, and depend on Yahoo each time. Saved files are instant, and cannot fail when Yahoo does.
+
+**Why dots.** "68 of 100" drawn as 100 dots shows how likely something is without asking anyone to interpret a score. Green is never used, because finding no warning signs is not good news.
+
+**Weak spot.** It is a second language to maintain. A stock missing from the daily list gets an explanation instead of a rating.
+
+### 29. Remove what nobody uses
+
+**Choice.** In December 2026 the whole project was reviewed for parts that no longer earn their place. Five old wrapper scripts and the first stock check page were removed.
+
+**What it found.** Tests had been passing on features nobody used. The older social-evidence importer had never held a post, and the review forms and notes had never been filled in. The dashboard still said machine learning was "gated" while a model was in its live test. The new page crashed on a fresh copy of the project.
+
+**Why it took so long.** Tests and code reviews ask whether code works, not whether anyone needs it. Most of the unused parts were on a cleanup list from December 22, but new features kept going first.
+
+**What changed.** Before adding a feature, four questions: who will use it, what does it replace, does it work on a fresh copy, and does any page now say something untrue?
+
+**Still to do.** The older importer and its dashboard tab stay until the watchlist study reaches 60 sessions, because the daily run that records the study still reads their files.
+
 ## Hard questions
 
 **Does it still look for pumps?**

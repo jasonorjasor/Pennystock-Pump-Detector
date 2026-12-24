@@ -9,7 +9,6 @@ import re
 import time
 from urllib.request import Request, urlopen
 
-import numpy as np
 import pandas as pd
 
 from .calendar import completed_session, sessions_between

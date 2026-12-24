@@ -1,0 +1,82 @@
+{
+  "demo": true,
+  "session": "2026-12-18",
+  "usual": 0.2056,
+  "rated": 3,
+  "past": {
+    "days": 272034,
+    "stocks": 1954,
+    "first": "2025-07-01",
+    "last": "2026-12-08"
+  },
+  "doubled": 0.7116,
+  "riskiest": ["DEMOA", "DEMOC"],
+  "stocks": {
+    "DEMOA": {
+      "company": "Example Rocket Labs, Inc. - Class A Common Stock",
+      "state": "checked",
+      "session": "2026-12-18",
+      "message": "Similar stocks fell sharply 81% of the time.",
+      "signs": [
+        {
+          "text": "Already up 172% in six trading days",
+          "fell": 0.7116,
+          "usual": 0.2056
+        },
+        {
+          "text": "Trading volume is 14 times normal",
+          "fell": 0.4939,
+          "usual": 0.2056
+        }
+      ],
+      "level": "Very high risk",
+      "fell": 0.8098,
+      "higher": 0.1511
+    },
+    "DEMOB": {
+      "company": "Example Water Company - Common Stock",
+      "state": "checked",
+      "session": "2026-12-18",
+      "message": "Similar stocks fell sharply 7% of the time.",
+      "signs": [],
+      "level": "No warning signs found",
+      "fell": 0.0692,
+      "higher": 0.4484
+    },
+    "DEMOC": {
+      "company": "Example Biotech Corp. - Common Stock",
+      "state": "checked",
+      "session": "2026-12-18",
+      "message": "Similar stocks fell sharply 50% of the time.",
+      "signs": [
+        {
+          "text": "Lost 63% of its value in about a month",
+          "fell": 0.4945,
+          "usual": 0.2056
+        },
+        {
+          "text": "The exchange lists it as not meeting its rules",
+          "fell": 0.4967,
+          "usual": 0.2922
+        }
+      ],
+      "level": "High risk",
+      "fell": 0.4978,
+      "higher": 0.3045
+    },
+    "DEMOD": {
+      "company": "Example Mining Ltd. - Ordinary Shares",
+      "state": "not_covered",
+      "session": "2026-12-18",
+      "message": "DEMOD trades less than $250,000 on a typical day, so selling it could be hard. This check was not tested on stocks like that, so it gives no rating.",
+      "signs": []
+    }
+  },
+  "others": {
+    "DEMOE": ["Example Bank Corporation - Common Stock", "price"]
+  },
+  "reasons": {
+    "price": "costs more than this check covers. It was only tested on stocks at $5 or less, so it gives no rating.",
+    "gone": "is no longer in the lists of U.S. exchange stocks. It may have been delisted, or changed its symbol."
+  }
+}

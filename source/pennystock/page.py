@@ -1,0 +1,134 @@
+"""The stock check page: every rating worked out once a day, saved as two files, and a local server.
+
+A rating uses finished trading days only, so it does not change until the next close. That is why the
+page (in `web/`) reads saved files and needs no server of its own. Prices are kept in a separate file,
+because ratings may be shared but Yahoo's prices may not.
+"""
+import json
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlsplit
+
+import pandas as pd
+
+from . import check
+from .calendar import completed_session, sessions_between
+from .discovery import read_registry
+from .lab import forward, market
+from .storage import DEFAULT_WORKSPACE, ROOT, atomic_text, writer_lock
+
+RATINGS, SITE, DEMO = ROOT / "runs" / "ratings", ROOT / "web" / "dist", ROOT / "web" / "demo"
+FILES = ("ratings.json", "prices.json")
+SHOWN = 65  # Sessions in the price chart.
+REASONS = {"price": "costs more than this check covers. It was only tested on stocks at $5 or less, so it gives no rating.",
+           "gone": "is no longer in the lists of U.S. exchange stocks. It may have been delisted, or changed its symbol."}
+
+
+def _slim(result):
+    """One stock as the page reads it."""
+    kept = {k: result[k] for k in ("company", "state", "level", "session", "missing") if result.get(k) not in (None, [])}
+    kept["message"] = check.message(result)
+    if result["similar"]:
+        kept |= {"fell": result["similar"]["fell"], "higher": result["similar"]["higher"]}
+    kept["signs"] = [{"text": s["text"], "fell": s["fell"], "usual": s.get("others_fell", result["usual"])} for s in result["signs"]]
+    return kept
+
+
+def _others(state, names):
+    """{ticker: [company, reason]} for listed shares the check leaves out."""
+    seen = pd.DataFrame(state["observations"])[["ticker", "as_of"]].groupby("ticker").as_of.max()
+    latest = seen.max()
+    return {r["symbol"]: [r["issuer"], "gone" if seen.get(r["symbol"], "") < latest else "price"]
+            for r in state["identities"] if r["symbol"] not in names}
+
+
+def _read(folder, name):
+    path = Path(folder) / name
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+
+
+def save(bars, names, model, state, folder=RATINGS, now=None):
+    """Rate every stock and replace the page's files. One whose prices did not arrive keeps its last rating for a few days."""
+    day, past = completed_session(now=now), check.reference()
+    listed = {r["symbol"]: r for r in state["identities"]}
+    found = check.check_many(names, bars, model, listed, now)
+    stocks = {t: _slim(r) for t, r in found.items()}
+    closes = {t: dict(zip(r["closes"].date.dt.strftime("%Y-%m-%d"), r["closes"].Close.round(4))) for t, r in found.items() if "closes" in r}
+    before, prices = (_read(folder, name) for name in FILES)
+    recent = str(sessions_between(day - pd.Timedelta(days=30), day)[-check.OLDEST - 1].date())
+    for ticker, old in before.get("stocks", {}).items():
+        if stocks.get(ticker, {}).get("state") == "no_prices" and old.get("session", "") >= recent:
+            stocks[ticker] = old
+            closes[ticker] = dict(zip(prices["sessions"], prices["closes"].get(ticker, [])))
+    sessions = [str(d.date()) for d in sessions_between(day - pd.Timedelta(days=120), day)[-SHOWN:]]
+    # The day most ratings are from. Late in the evening only some stocks may have the newest prices.
+    dates = [r["session"] for r in stocks.values() if r["state"] == "checked"]
+    if not dates:
+        raise RuntimeError("No prices arrived, so nothing was changed. Yahoo may be limiting downloads; try again in an hour.")
+    usual_day = max(set(dates), key=lambda d: (dates.count(d), d))
+    current = {t: r["estimate"] for t, r in found.items() if "estimate" in r and r["session"] >= usual_day}
+    ratings = {"session": usual_day, "usual": past["all"]["fell"], "rated": sum(r["state"] == "checked" for r in stocks.values()),
+               "past": {k: past["all"][k] for k in ("days", "stocks")} | {k: past[k] for k in ("first", "last")},
+               "doubled": past["signs"]["run_up"][-1]["fell"], "riskiest": sorted(current, key=current.get, reverse=True)[:6],
+               "stocks": stocks, "others": _others(state, stocks), "reasons": REASONS}
+    chart = {"sessions": sessions, "closes": {t: [c.get(d) for d in sessions] for t, c in closes.items()}}
+    with writer_lock(folder):
+        for name, data in zip(FILES, (ratings, chart)):
+            atomic_text(Path(folder) / name, json.dumps(data, separators=(",", ":"), allow_nan=False))
+    return {"state": "complete", "session": usual_day, "rated": ratings["rated"], "stocks": len(stocks)}
+
+
+def refresh(workspace=DEFAULT_WORKSPACE, folder=RATINGS, fetch=market.fetch_bars):
+    """Download prices now and rate everything."""
+    if not read_registry(workspace)["observations"]:
+        raise FileNotFoundError("This computer has no list of stocks yet. Run `python observatory.py discover` first, "
+                                "or see the page with made-up companies: python observatory.py page --demo")
+    day, names = completed_session(), forward.universe(workspace)
+    bars, failed = fetch(names, str((day - forward.HISTORY).date()), str((day + pd.Timedelta(days=1)).date()))
+    model, _ = check.tools()
+    return save(bars, names, model, read_registry(workspace), folder) | {"chunks_failed": len(failed)}
+
+
+class _Handler(SimpleHTTPRequestHandler):
+    # Windows can report scripts as plain text, which browsers refuse to run.
+    extensions_map = SimpleHTTPRequestHandler.extensions_map | {".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2"}
+
+    def __init__(self, *args, ratings, **kwargs):
+        self.ratings = Path(ratings)
+        super().__init__(*args, **kwargs)
+
+    def translate_path(self, path):
+        folder, _, name = urlsplit(path).path.rpartition("/")
+        return str(self.ratings / name) if folder == "/data" and name in FILES else super().translate_path(path)
+
+    def end_headers(self):
+        self.send_header("Cache-Control", "no-cache")
+        super().end_headers()
+
+    def log_message(self, *args):
+        pass
+
+
+def server(port=8600, site=SITE, ratings=RATINGS):
+    """Reachable from this computer only."""
+    return ThreadingHTTPServer(("127.0.0.1", port), partial(_Handler, directory=str(site), ratings=ratings))
+
+
+def command(port=8600, update=False, no_open=False, demo=False):
+    if not (SITE / "index.html").exists():
+        raise FileNotFoundError("The page is not built yet. Run: npm --prefix web ci, then: npm --prefix web run build")
+    if not demo and (update or not (RATINGS / FILES[0]).exists()):
+        print("Downloading prices and rating every stock. This takes a few minutes.", flush=True)
+        print(refresh(), flush=True)
+    with server(port, ratings=DEMO if demo else RATINGS) as running:
+        address = f"http://127.0.0.1:{running.server_port}"
+        print(f"The stock check is at {address}. Press Ctrl+C to stop.", flush=True)
+        if not no_open:
+            import webbrowser
+            webbrowser.open(address)
+        try:
+            running.serve_forever()
+        except KeyboardInterrupt:
+            pass
+    return {"state": "stopped"}

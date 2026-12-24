@@ -7,6 +7,7 @@ import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "source"))
 from pennystock.core import metrics, score_bins
+from pennystock.lab import forward
 from pennystock.pipeline import alerts_with_outcomes, utcnow
 from pennystock.storage import ROOT, DEFAULT_WORKSPACE, read_csv, save_json, writer_lock
 
@@ -54,10 +55,10 @@ def main():
                    "These labels are preserved for reference and do not establish manipulation.")
         alerts = read_csv(workspace / "data/alerts/alerts_history.csv")
         alerts["session"] = pd.to_datetime(alerts.alert_date).dt.strftime("%Y-%m-%d")
-        obs, manifest = pd.DataFrame(), {}
+        _obs, manifest = pd.DataFrame(), {}
     else:
         alerts = alerts_with_outcomes(workspace)
-        obs = read_csv(workspace / "observations.csv")
+        read_csv(workspace / "observations.csv")
         manifest = read_json(workspace / "latest_scan.json")
         meta = read_json(workspace / "workspace.json")
         if meta.get("kind") == "legacy-reconstruction":
@@ -130,7 +131,7 @@ def main():
                 groups.append({"Ticker": ticker, "Alerts": m["total"], "Final": m["final"], "Pending": m["pending"], "Positive share (%)": m["rate"]})
             st.dataframe(pd.DataFrame(groups), hide_index=True)
             st.bar_chart(alerts.outcome.value_counts())
-        st.info("No claim of predictive advantage: matched baselines, event labels, and chronological evaluation are still needed.")
+        st.caption("These numbers cover the watchlist only. The README compares the same alerts with ordinary days across the whole market.")
 
     with detail:
         if alerts.empty:
@@ -273,9 +274,14 @@ def main():
                 st.write({"study_version": study["study_version"], "started_session": study["started_session"],
                           "coverage": study["coverage"], "next_gate": study["next_gate"]})
                 st.dataframe(pd.DataFrame(study["cohorts"]), hide_index=True)
-                if not study["machine_learning_eligible"]:
-                    st.info("Machine learning remains gated until at least 100 reviewed, finalized observations exist.")
                 st.caption("Score rules remain frozen for this workspace. Baselines are selected prospectively from the same scanned universe.")
+            if (forward.FORWARD_DIR / "registration.json").exists():
+                test = forward.report()
+                st.subheader("Live test of the frozen model")
+                st.metric("Sessions logged", f'{test["logged"]}/{test["target"]}')
+                st.progress(min(test["logged"] / test["target"], 1.0))
+                st.caption(f'The model was frozen on {test["frozen_at"][:10]} and cannot be changed. '
+                           f'Verdict expected on {test["expected"]} at the earliest.' if "expected" in test else "The verdict is in.")
 
     with social:
         if legacy:

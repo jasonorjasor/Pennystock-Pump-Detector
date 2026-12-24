@@ -5,7 +5,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import ANY, patch
 
 import numpy as np
 import pandas as pd
@@ -199,7 +199,7 @@ class ForwardTests(unittest.TestCase):
         self.assertIn("Model picks: failed", (self.folder / "briefing.md").read_text())
         with patch.object(forward, "FORWARD_DIR", self.folder), patch.object(forward, "log_picks", return_value={"state": "logged", "picks": 31}) as call:
             cli._log_model_picks(self.folder)
-        call.assert_called_once_with(workspace=self.folder, attempts=3, saved=backup.saved_session)
+        call.assert_called_once_with(workspace=self.folder, attempts=3, saved=backup.saved_session, fetch=ANY)
         self.assertIn("Model picks: logged 31", (self.folder / "briefing.md").read_text())
         self.assertIn("Backup holds prices through: 2026-12-22", (self.folder / "briefing.md").read_text())
         with patch.object(forward, "FORWARD_DIR", self.folder / "none"):

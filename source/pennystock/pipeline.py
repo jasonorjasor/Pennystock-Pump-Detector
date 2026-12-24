@@ -127,7 +127,7 @@ def scan(workspace, session=None, historical_run=None, watchlist=None,
         intervals = pd.read_csv(history / "data/analysis/ticker_intervals.csv")
         tiers = assign_tiers(intervals)
     if mode == "approved":
-        from .discovery import initialize_registry, read_registry, approved_tickers, capture_universe
+        from .discovery import initialize_registry, read_registry, capture_universe
         state = read_registry(workspace)
         if not state["candidates"]:
             initialize_registry(workspace, watchlist or ROOT / "source/MAIN/watchlist.txt")
