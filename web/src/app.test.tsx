@@ -122,10 +122,29 @@ test("a risky stock shows its rating, the comparison and each sign's own record"
   screen.getByText(/71 of 100 fell sharply after this, against 21 for penny stocks overall/);
   screen.getByText(/50 of 100 fell sharply after this, against 29 for other stocks in the same months/);
   screen.getByText(/through Tuesday, December 22\. Later prices were missing or incomplete \(December 23\)/);
-  const [similar, overall] = document.querySelectorAll(".dots svg");
-  expect(similar?.querySelectorAll(".fell")).toHaveLength(68);
-  expect(overall?.querySelectorAll(".fell")).toHaveLength(21);
-  expect(overall?.querySelectorAll("circle")).toHaveLength(100);
+  const folders = [...document.querySelectorAll(".leaf")].map((leaf) => [
+    leaf.querySelectorAll(".held").length,
+    leaf.querySelectorAll(".fell").length,
+    leaf.querySelectorAll(".drop").length,
+  ]);
+  expect(folders).toEqual([
+    [32, 68, 68],
+    [79, 21, 21],
+  ]);
+});
+
+test("the first screen shows what followed a doubling, and makes way for a stock", async () => {
+  render(<App />);
+  const doubled = await screen.findByText(/penny stocks that had just doubled in six days soon fell sharply/);
+  within(doubled).getByText("71 of 100");
+  expect(document.querySelectorAll(".leaf .fell")).toHaveLength(71);
+  expect(document.querySelectorAll(".leaf .held")).toHaveLength(29);
+  expect(screen.queryByRole("link", { name: "Check a penny stock before you buy" })).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "PUMP" }));
+  await screen.findByText("68 of 100");
+  expect(screen.queryByText(/had just doubled in six days soon/)).toBeNull();
+  const home = screen.getByRole("link", { name: "Check a penny stock before you buy" });
+  expect(home.getAttribute("href")).toBe("./");
 });
 
 test("a filing is counted, dated, explained once and linked", async () => {
@@ -200,7 +219,7 @@ test("finding nothing is never presented as safe", async () => {
 test("without the model, the sentence about the strongest sign stands alone", async () => {
   await search("BARE");
   await screen.findByText(/strongest sign was followed/);
-  expect(document.querySelectorAll(".dots")).toHaveLength(0);
+  expect(document.querySelectorAll(".leaf")).toHaveLength(0);
 });
 
 test("stocks outside the tested range get facts but no rating", async () => {

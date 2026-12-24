@@ -1,7 +1,6 @@
 import { type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from "react";
 import { day, dollars } from "./data";
 
-const HEIGHT = 220;
 const EDGE = { top: 16, right: 12, bottom: 26 };
 
 /** A round step that gives two to four lines above zero. */
@@ -54,12 +53,13 @@ export function PriceChart({
   const gap = step(highest);
   const top = Math.ceil(highest / gap) * gap;
   const lines = labels(gap, top);
+  const height = width > 460 ? 300 : 220;
   // Room for the longest label. Adjusted prices can reach thousands, and one share costs over $800,000.
   const left = Math.max(52, Math.max(...lines.map((l) => l.label.length)) * 8 + 12);
   const inner = width - left - EDGE.right;
   const x = (i: number) => left + (i / (sessions.length - 1)) * inner;
   // From zero, so a small wobble never looks like a crash.
-  const y = (close: number) => EDGE.top + (1 - close / top) * (HEIGHT - EDGE.top - EDGE.bottom);
+  const y = (close: number) => EDGE.top + (1 - close / top) * (height - EDGE.top - EDGE.bottom);
   const months = sessions.flatMap((session, i) =>
     i > 0 && session.slice(0, 7) !== sessions[i - 1]?.slice(0, 7) ? [{ session, i }] : [],
   );
@@ -96,7 +96,7 @@ export function PriceChart({
         onKeyDown={move}
         onBlur={() => setAt(null)}
       >
-        <svg width={width} height={HEIGHT} aria-hidden="true">
+        <svg width={width} height={height} aria-hidden="true">
           {lines.map(({ price, label }) => (
             <g key={price}>
               <line className="grid" x1={left} x2={width - EDGE.right} y1={y(price)} y2={y(price)} />
@@ -106,12 +106,12 @@ export function PriceChart({
             </g>
           ))}
           {months.map(({ session, i }) => (
-            <text key={session} x={x(i)} y={HEIGHT - 6} textAnchor="middle">
+            <text key={session} x={x(i)} y={height - 6} textAnchor="middle">
               {day(session, { weekday: undefined, day: undefined, month: "short" })}
             </text>
           ))}
           {shown && (
-            <line className="cross" x1={x(shown.i)} x2={x(shown.i)} y1={EDGE.top} y2={HEIGHT - EDGE.bottom} />
+            <line className="cross" x1={x(shown.i)} x2={x(shown.i)} y1={EDGE.top} y2={height - EDGE.bottom} />
           )}
           <polyline className="line" points={points.map((p) => `${x(p.i)},${y(p.close)}`).join(" ")} />
           <circle className="end" cx={x(current.i)} cy={y(current.close)} r={5} />

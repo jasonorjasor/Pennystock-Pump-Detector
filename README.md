@@ -2,7 +2,7 @@
 
 Warns people about penny-stock traps before they buy. Type in a ticker and see what looks risky, how often similar stocks fell sharply, and what to ask yourself first. It is not a tool for making money.
 
-![The stock check page, showing a made-up company rated very high risk: 81 of 100 similar stocks fell sharply, against 21 of 100 overall](docs/stock-check.jpg)
+![The stock check page, showing a made-up company rated very high risk: with a folder of 100 pennies where 81 are missing: 81 of 100 similar stocks fell sharply, against 21 of 100 overall](docs/stock-check.jpg)
 
 | Part | Built with |
 |---|---|

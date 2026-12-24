@@ -304,6 +304,18 @@ The test uses only days when the price shows no warning sign, because that is wh
 
 **Weak spot.** The counts come from the same days that were used to choose the two signs, so new days may look less clear.
 
+### 32. Make the numbers look like pennies
+
+**Choice.** The page shows 100 similar stocks as 100 pennies in a collector's folder. Every stock that fell sharply leaves an empty slot. The background is pink because penny stock prices were once printed on pink paper, known as the "pink sheets".
+
+**Why.** The page used to show plain dots. Pennies carry the same count but also say what is at stake, and an empty slot reads as a loss without any explanation. The first screen now opens with the finding that matters most to someone chasing a jump: 71 of 100 stocks that had just doubled soon fell sharply.
+
+**What was kept calm.** Only the folder is bold. "No warning signs found" is set much smaller than a warning and is never green, so it cannot pass for good news. Pennies fall once and then stay still, and not at all for people who ask their device for less motion. Text contrast was calculated for light and dark mode.
+
+**Where the advice came from.** Public design guides on GitHub, mainly `taste-skill` and Anthropic's `frontend-design`. They were read, not installed: one of them runs its own script after every step. No code was copied from them.
+
+**A bug this found.** Looking at real stocks showed chart labels cut off above $1,000. Prices that high are usually not real: a reverse split, when shares are merged, raises every older price on the chart. Labels now fit any price, and the chart says when its older prices were adjusted.
+
 ## Hard questions
 
 **Does it still look for pumps?**
