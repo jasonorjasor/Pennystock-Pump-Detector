@@ -90,10 +90,13 @@ def read(path, ciks):
         wanted, parts = set(reports.adsh), []
         columns = ["adsh", "tag", "ddate", "qtrs", "uom", "segments", "coreg", "value"]
         for part in pd.read_csv(files.open("num.txt"), sep="\t", usecols=columns, chunksize=1_000_000, quoting=3,
-                                dtype={"adsh": str, "tag": str, "uom": str, "segments": str, "coreg": str}):
-            part = part[part.adsh.isin(wanted) & part.coreg.isna() & part.value.notna()]
+                                dtype={"adsh": str, "tag": str, "uom": str, "segments": str, "coreg": str, "value": str}):
+            part = part[part.adsh.isin(wanted) & part.coreg.isna()]
             parts.append(part[part.tag.isin(NEEDED) | part.tag.str.match(SALES)])
     numbers = pd.concat(parts, ignore_index=True).drop(columns="coreg").merge(reports, on="adsh")
+    # A few rows in each file have a tab inside a name, which shifts their columns. They list loans, not these numbers.
+    numbers["value"] = pd.to_numeric(numbers.value, errors="coerce")
+    numbers = numbers[numbers.value.notna()]
     for name in ("period", "filed", "ddate"):
         numbers[name] = pd.to_datetime(numbers[name].astype("int64").astype(str), format="%Y%m%d")
     return numbers

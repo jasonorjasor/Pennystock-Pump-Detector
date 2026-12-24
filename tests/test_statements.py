@@ -83,6 +83,15 @@ class StatementTests(unittest.TestCase):
         numbers = [number("a", "WeightedAverageNumberOfSharesOutstandingBasic", v, ddate=d, qtrs=4, uom="shares") for v, d in ((20, 20240229), (10, 20230228))]
         self.assertEqual(self.table([("a", 1, 20240229, 20240510)], numbers).growth[0], 2)
 
+    def test_a_row_with_a_tab_inside_a_name_is_skipped(self):
+        path = quarter(self.folder, [("a", 1, 20240331, 20240510)], [number("a", "StockholdersEquity", -7)])
+        with zipfile.ZipFile(path) as files:
+            sub, num = files.read("sub.txt").decode(), files.read("num.txt").decode()
+        with zipfile.ZipFile(path, "w") as files:
+            files.writestr("sub.txt", sub)
+            files.writestr("num.txt", num + 'a\tStockholdersEquity\tus-gaap/2024\t20240331\t0\tUSD\t"Loan=X,\tFirst;"\t\t5.0\t\n')
+        self.assertEqual(statements.read(path, {1}).value.tolist(), [-7])
+
     def test_only_known_companies_are_read(self):
         numbers = [number("a", "StockholdersEquity", -7), number("b", "StockholdersEquity", 8)]
         table = self.table([("a", 1, 20240331, 20240510), ("b", 2, 20240331, 20240511)], numbers, ciks=[2])
