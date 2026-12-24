@@ -90,7 +90,8 @@ def run(workspace, lab_action, folder, through=None):
         from . import statements
         statements.download(os.environ.get("SEC_CONTACT"), folder)
         found = statements.evaluate(folder)
-        return {"state": "complete", "results": str(Path(folder) / "statements.json"), "useful": [n for n, r in found["signs"].items() if r["useful"]]}
+        return {"state": "complete", "results": str(Path(folder) / "statements.json"), "useful": [n for n, r in found["signs"].items() if r["useful"]],
+                "also_when_late": [n for n, r in found["signs"].items() if r["shown"]]}
     if lab_action == "forward":
         return forward.report(folder)
     results = build(folder)

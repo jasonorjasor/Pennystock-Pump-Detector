@@ -115,6 +115,10 @@ class StatementTests(unittest.TestCase):
             self.assertEqual(own.more_shares.tolist(), [pd.NA, True, True, True, True, pd.NA, pd.NA])
         self.assertTrue(out[out.ticker == "NOBODY"][list(statements.SIGNS)].isna().all(axis=None))
 
+    def test_a_late_number_is_known_a_week_after_its_quarter(self):
+        found = pd.DataFrame({"cik": 1, "filed": pd.to_datetime(["2024-05-10", "2024-06-30", "2024-07-01"]), "period": pd.Timestamp("2024-03-31")})
+        self.assertEqual([str(d.date()) for d in statements.published(found).filed], ["2024-07-07", "2024-07-07", "2024-10-07"])
+
     def test_each_file_is_asked_for_once_with_the_address_and_a_refusal_ends_it(self):
         asked = []
 

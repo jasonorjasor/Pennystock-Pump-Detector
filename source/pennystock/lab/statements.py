@@ -18,6 +18,10 @@ has one definition, and a sign that fails is not tried again with another.
 
 A report counts from the session after it was filed. Days are only used for a sign when the company's
 latest number is known and at most 270 days old, because "not reported" is not the same as "fine".
+
+Added after the first results, and before its own: the SEC publishes these files once a quarter, so the
+stock check would learn each number up to three months late. `LATE` repeats the whole test as if every
+number became known a week after its quarter ended. Only a sign that passes both ways could be shown.
 """
 import json
 import time
@@ -36,6 +40,7 @@ PAGE = "files/dera/data/financial-statement-data-sets/{}q{}.zip"
 FIRST, LAST = "2023Q2", "2026Q3"  # A year before the first rated day, to the newest file.
 FRESH = pd.Timedelta(days=270)
 MONTHS, GROWTH = 6, 1.5
+LATE = pd.Timedelta(days=7)
 SIGNS = {
     "cash_short": "Its latest report showed under six months of cash at the pace it was spending",
     "more_shares": "Its latest report showed at least half again as many shares as a year before, splits aside",
@@ -155,6 +160,11 @@ def flags(table):
         owes_more=(table.owned < 0).astype("boolean").where(table.owned.notna()), no_sales=~table.sales)
 
 
+def published(found):
+    """The same numbers, each known only once its quarter's file is out."""
+    return found.assign(filed=found.filed.dt.to_period("Q").dt.end_time.dt.normalize() + LATE)
+
+
 def attach(days, found, companies):
     """Add each sign as known the evening before: true, false, or unknown when no recent report says."""
     base = days.ticker.str.split("~").str[0]
@@ -186,13 +196,14 @@ def _companies(folder):
     return json.loads((Path(folder) / "filings" / "companies.json").read_text(encoding="utf-8"))
 
 
-def prepare(folder=MARKET_DIR):
+def prepare(folder=MARKET_DIR, late=False):
     """The tested days from `past.py`, up to the last day whose reports are in the files."""
     folder = Path(folder)
     days, companies = pd.read_parquet(folder / "past_days.parquet"), _companies(folder)
     days = days[days.session <= pd.Period(LAST).end_time].reset_index(drop=True)
     days["quiet"] &= ~days[["new", "lost_90", "doubled_before"]].any(axis=1)
-    return attach(days, flags(load(folder)), companies)
+    found = flags(load(folder))
+    return attach(days, published(found) if late else found, companies)
 
 
 def _judge(path, name):
@@ -203,11 +214,14 @@ def _judge(path, name):
 
 def evaluate(folder=MARKET_DIR):
     folder = Path(folder)
-    days, path = prepare(folder), folder / "statement_days.parquet"
-    days.to_parquet(path, index=False)
+    days, tested = prepare(folder), {}
     with ProcessPoolExecutor(max_workers=4, mp_context=get_context("spawn")) as pool:
-        signs = {name: pool.submit(_judge, path, name) for name in SIGNS}
-        signs = {name: part.result() for name, part in signs.items()}
+        for when, table in (("at_once", days), ("late", prepare(folder, late=True))):
+            path = folder / f"statement_days_{when}.parquet"
+            table.to_parquet(path, index=False)
+            tested[when] = {name: pool.submit(_judge, path, name) for name in SIGNS}
+        tested = {when: {name: part.result() for name, part in parts.items()} for when, parts in tested.items()}
+    signs = {name: tested["at_once"][name] | {"late": tested["late"][name], "shown": all(tested[when][name]["useful"] for when in tested)} for name in SIGNS}
     quiet = days[days.quiet]
     result = {"first": str(days.session.min().date()), "last": str(days.session.max().date()), "days": len(days), "stocks": int(days.ticker.nunique()),
               "fell": float(days.reversal.mean()), "quiet_days": len(quiet), "quiet_fell": float(quiet.reversal.mean()), "signs": signs}
