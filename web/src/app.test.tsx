@@ -5,6 +5,7 @@ import demoPrices from "../demo/prices.json";
 import demo from "../demo/ratings.json";
 import { App } from "./App";
 import { find, outOf100, type Prices, type Ratings, suggest } from "./data";
+import { PriceChart } from "./PriceChart";
 
 const ratings: Ratings = {
   session: "2026-12-22",
@@ -153,6 +154,40 @@ test("the chart can be read with the keyboard and skips missing days", async () 
   chart.focus();
   await userEvent.keyboard("{ArrowLeft}{ArrowLeft}{ArrowLeft}");
   expect(chart.getAttribute("aria-valuetext")).toBe("$1.00 on Monday, November 30");
+});
+
+test("price labels always fit and are never rounded", () => {
+  const shown = (highest: number) => {
+    const { container } = render(
+      <PriceChart ticker="X" sessions={["2026-12-21", "2026-12-22"]} closes={[highest, highest / 2]} />,
+    );
+    // The month name is centred; the prices end where the plot begins.
+    const found = [...container.querySelectorAll("text[text-anchor=end]")];
+    for (const label of found)
+      expect(Number(label.getAttribute("x"))).toBeGreaterThanOrEqual((label.textContent ?? "").length * 8);
+    cleanup();
+    return found.map((label) => label.textContent);
+  };
+  expect(shown(889794)).toEqual(["$0", "$250,000", "$500,000", "$750,000", "$1,000,000"]);
+  expect(shown(1888)).toEqual(["$0", "$500", "$1,000", "$1,500", "$2,000"]);
+  expect(shown(4.6)).toEqual(["$0", "$2.50", "$5.00"]);
+  expect(shown(0.069)).toEqual(["$0", "$0.025", "$0.050", "$0.075"]);
+  expect(shown(0.0081)).toEqual(["$0", "$0.0025", "$0.0050", "$0.0075", "$0.0100"]);
+});
+
+test("a chart with merged shares says its older prices were adjusted", async () => {
+  const adjusted = { ...ratings.stocks.PUMP, merged: true };
+  answer({
+    "data/ratings.json": { ...ratings, stocks: { ...ratings.stocks, PUMP: adjusted } },
+    "data/prices.json": prices,
+  });
+  await search("PUMP");
+  await screen.findByText(/adjusted for a reverse split/);
+  cleanup();
+  window.history.replaceState(null, "", "/");
+  await search("CALM");
+  await screen.findByRole("slider");
+  expect(screen.queryByText(/adjusted for a reverse split/)).toBeNull();
 });
 
 test("finding nothing is never presented as safe", async () => {

@@ -25,6 +25,8 @@ export interface Stock {
   cik?: number;
   /** `fell` and `higher` count only past days that also had such a filing. */
   similar_filing?: boolean;
+  /** Shares were merged during the chart, so its older prices are not what people paid. */
+  merged?: boolean;
   signs: Sign[];
 }
 

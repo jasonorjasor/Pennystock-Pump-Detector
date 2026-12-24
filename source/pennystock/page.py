@@ -28,7 +28,7 @@ REASONS = {"price": "costs more than this check covers. It was only tested on st
 def _slim(result):
     """One stock as the page reads it."""
     kept = {k: result[k] for k in ("company", "state", "level", "session", "missing") if result.get(k) not in (None, [])}
-    kept |= {k: result[k] for k in ("cik", "similar_filing") if k in result}
+    kept |= {k: result[k] for k in ("cik", "similar_filing") if k in result} | ({"merged": True} if result.get("merged") else {})
     kept["message"] = check.message(result)
     if result["similar"]:
         kept |= {"fell": result["similar"]["fell"], "higher": result["similar"]["higher"]}

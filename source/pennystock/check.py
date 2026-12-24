@@ -132,7 +132,10 @@ def check_many(tickers, bars, model=None, listed=None, now=None, filed=None):
     # Bars cut off by `repair` are on another price scale, so the chart leaves them out.
     for ticker, own in events.repair(bars)[0].groupby("ticker"):
         if ticker in found:
-            found[ticker] |= {"closes": own[["date", "Close"]].tail(65).reset_index(drop=True), "state": "too_little_history"}
+            shown = own.tail(65)
+            # A reverse split after the first day shown rescales the prices before it.
+            merged = bool(shown["Stock Splits"].iloc[1:].between(0, 1, inclusive="neither").any())
+            found[ticker] |= {"closes": shown[["date", "Close"]].reset_index(drop=True), "merged": merged, "state": "too_little_history"}
     rows, _ = events.panel(bars, max_price=np.inf, min_dollar_volume=0)
     last = rows[rows.ticker.isin(found)].groupby("ticker").tail(1).set_index("ticker", drop=False)
     if last.empty:

@@ -2,7 +2,7 @@ import { type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } fr
 import { day, dollars } from "./data";
 
 const HEIGHT = 220;
-const EDGE = { top: 16, right: 12, bottom: 26, left: 52 };
+const EDGE = { top: 16, right: 12, bottom: 26 };
 
 /** A round step that gives two to four lines above zero. */
 function step(highest: number) {
@@ -10,14 +10,26 @@ function step(highest: number) {
   return [0.25, 0.5, 1, 2.5].map((n) => n * size).find((n) => highest / n <= 4) ?? size;
 }
 
+/** Labels with exactly the decimals the step needs: $2,000 and $0.025, never $2,000.00 or $0.03. */
+function labels(gap: number, top: number) {
+  const places = [0, 2, 3, 4].find((n) => Math.abs(gap - Number(gap.toFixed(n))) < 1e-9) ?? 5;
+  const money = { style: "currency", currency: "USD", minimumFractionDigits: places } as const;
+  return Array.from({ length: Math.round(top / gap) + 1 }, (_, n) => ({
+    price: n * gap,
+    label: n ? (n * gap).toLocaleString("en-US", { ...money, maximumFractionDigits: places }) : "$0",
+  }));
+}
+
 export function PriceChart({
   ticker,
   sessions,
   closes,
+  merged = false,
 }: {
   ticker: string;
   sessions: string[];
   closes: (number | null)[];
+  merged?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(640);
@@ -41,8 +53,11 @@ export function PriceChart({
   const highest = Math.max(...points.map((p) => p.close));
   const gap = step(highest);
   const top = Math.ceil(highest / gap) * gap;
-  const inner = width - EDGE.left - EDGE.right;
-  const x = (i: number) => EDGE.left + (i / (sessions.length - 1)) * inner;
+  const lines = labels(gap, top);
+  // Room for the longest label. Adjusted prices can reach thousands, and one share costs over $800,000.
+  const left = Math.max(52, Math.max(...lines.map((l) => l.label.length)) * 8 + 12);
+  const inner = width - left - EDGE.right;
+  const x = (i: number) => left + (i / (sessions.length - 1)) * inner;
   // From zero, so a small wobble never looks like a crash.
   const y = (close: number) => EDGE.top + (1 - close / top) * (HEIGHT - EDGE.top - EDGE.bottom);
   const months = sessions.flatMap((session, i) =>
@@ -82,11 +97,11 @@ export function PriceChart({
         onBlur={() => setAt(null)}
       >
         <svg width={width} height={HEIGHT} aria-hidden="true">
-          {Array.from({ length: Math.round(top / gap) + 1 }, (_, n) => n * gap).map((price) => (
+          {lines.map(({ price, label }) => (
             <g key={price}>
-              <line className="grid" x1={EDGE.left} x2={width - EDGE.right} y1={y(price)} y2={y(price)} />
-              <text x={EDGE.left - 8} y={y(price) + 4} textAnchor="end">
-                {price ? dollars(price) : "$0"}
+              <line className="grid" x1={left} x2={width - EDGE.right} y1={y(price)} y2={y(price)} />
+              <text x={left - 8} y={y(price) + 4} textAnchor="end">
+                {label}
               </text>
             </g>
           ))}
@@ -105,6 +120,12 @@ export function PriceChart({
       <p className="readout">
         <strong>{dollars(current.close)}</strong> at the close on {day(current.session)}
       </p>
+      {merged && (
+        <p className="readout">
+          Older prices are adjusted for a reverse split, when shares were merged together. People paid less
+          than this at the time.
+        </p>
+      )}
     </div>
   );
 }

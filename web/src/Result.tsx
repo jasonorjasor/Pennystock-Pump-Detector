@@ -195,7 +195,13 @@ export function Result({
       {prices && closes && (
         <>
           <h3>Price over the last three months</h3>
-          <PriceChart key={found.ticker} ticker={found.ticker} sessions={prices.sessions} closes={closes} />
+          <PriceChart
+            key={found.ticker}
+            ticker={found.ticker}
+            sessions={prices.sessions}
+            closes={closes}
+            merged={stock?.merged}
+          />
         </>
       )}
     </section>

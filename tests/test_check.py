@@ -101,6 +101,13 @@ class CheckTests(unittest.TestCase):
         self.assertEqual(wild["fell"], past["signs"]["late"]["with_price_signs"]["fell"])
         self.assertNotIn("others_fell", wild)
 
+    def test_only_a_reverse_split_inside_the_chart_marks_its_prices_as_adjusted(self):
+        for back, ratio, expected in ((10, .1, True), (63, .1, True), (64, .1, False), (70, .1, False), (10, 3, False)):
+            bars = self.calm()
+            bars.loc[bars.index[-1 - back], "Stock Splits"] = ratio
+            self.assertEqual(self.look(bars=bars)["merged"], expected, (back, ratio))
+        self.assertFalse(self.look(bars=self.calm())["merged"])
+
     def test_unchecked_filings_are_said_plainly(self):
         filed = {"through": "2025-09-25", "stocks": {"T01": {"cik": 7}}}
         self.assertNotIn("not checked", check.text(self.look(bars=self.calm(), filed=filed)))
