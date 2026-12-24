@@ -2,6 +2,7 @@
 import sys
 import tempfile
 import unittest
+from http.client import IncompleteRead
 from pathlib import Path
 from unittest.mock import patch
 from urllib.error import URLError
@@ -127,8 +128,9 @@ class HaltTests(unittest.TestCase):
 
     def test_an_unreadable_list_is_unknown_and_not_empty(self):
         self.assertIsNone(halts.current(lambda: b"<html>busy"))
-        with patch.object(halts, "urlopen", side_effect=URLError("offline")):
-            self.assertIsNone(halts.current())
+        for problem in (URLError("offline"), TimeoutError(), IncompleteRead(b"")):
+            with patch.object(halts, "urlopen", side_effect=problem):
+                self.assertIsNone(halts.current())
         self.assertEqual(halts.current(lambda: b"<rss><channel></channel></rss>"), {})
 
     def test_the_feed_is_read_as_nasdaq_writes_it(self):

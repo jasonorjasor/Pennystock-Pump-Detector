@@ -2,6 +2,7 @@
 import time
 import xml.etree.ElementTree as ET
 from datetime import date, datetime, timezone
+from http.client import HTTPException
 from urllib.request import Request, urlopen
 
 import pandas as pd
@@ -77,7 +78,7 @@ def current(get=None):
             return stopped(parse(get()))
         with urlopen(Request(NOW, headers={"User-Agent": USER_AGENT}), timeout=30) as response:
             return stopped(parse(response.read()))
-    except (OSError, SourceError, ValueError, IndexError):
+    except (OSError, HTTPException, SourceError, ValueError, IndexError):
         return None
 
 

@@ -214,9 +214,9 @@ def tools():
 
 
 def look_up(ticker):
-    from .page import saved_halts
+    from .page import saved_halt
     result = check(ticker, *tools(), filed=sec.recent(completed_session(), sec.beside()))
-    return result | {"halt": saved_halts().get(result["ticker"])}
+    return result | {"halt": saved_halt(result["ticker"])}
 
 
 def message(result):
@@ -243,7 +243,7 @@ def text(result):
     """The whole answer for a terminal."""
     lines = [f"{result['ticker']}  {result['company'] or ''}".rstrip()]
     if halt := result.get("halt"):
-        lines.append(f"TRADING IS STOPPED. {halt['why']} on {halt['since']}. Until it starts again, nobody can sell it on an exchange.")
+        lines.append(f"TRADING IS STOPPED. {halt['why']} on {halt['since']}. Until it starts again, nobody can sell it on an exchange. This was still true on {halt['checked']}.")
     if result["state"] == "checked":
         lines.append(f"{result['level'].upper()} (prices through {result['session']})")
     lines.append(message(result))

@@ -146,8 +146,9 @@ class CheckTests(unittest.TestCase):
             self.assertGreater(rates["calm"]["fell"], 1.3 * past["background"]["calm"]["fell"], name)
 
     def test_a_stop_in_trading_comes_first(self):
-        found = self.look(bars=self.calm()) | {"halt": {"since": "2025-09-02", "why": "The SEC suspended trading in it"}}
+        found = self.look(bars=self.calm()) | {"halt": {"since": "2025-09-02", "why": "The SEC suspended trading in it", "checked": "2025-09-26"}}
         self.assertTrue(check.text(found).splitlines()[1].startswith("TRADING IS STOPPED. The SEC suspended trading in it on 2025-09-02."))
+        self.assertIn("still true on 2025-09-26", check.text(found))
 
     def test_unchecked_filings_are_said_plainly(self):
         filed = {"through": "2025-09-25", "stocks": {"T01": {"cik": 7}}}

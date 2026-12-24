@@ -89,8 +89,10 @@ def save(bars, names, model, state, folder=RATINGS, now=None, filed=None, year=N
     return {"state": "complete", "session": usual_day, "rated": ratings["rated"], "stocks": len(stocks)}
 
 
-def saved_halts(folder=RATINGS):
-    return (_read(folder, FILES[0]).get("halts") or {}).get("stopped", {})
+def saved_halt(ticker, folder=RATINGS):
+    """A stop in trading from the last daily run, with the day it was read, or None."""
+    read = _read(folder, FILES[0]).get("halts") or {"stopped": {}}
+    return read["stopped"][ticker] | {"checked": read["checked"][:10]} if ticker in read["stopped"] else None
 
 
 def extras(bars, day, workspace=DEFAULT_WORKSPACE, folder=RATINGS, fetch=market.fetch_bars):

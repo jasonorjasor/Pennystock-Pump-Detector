@@ -128,7 +128,10 @@ class PageTests(unittest.TestCase):
         self.assertIsNone(self.save("unread")[0]["halts"])
         ratings, _ = self.save("read", stopped={})
         self.assertEqual(ratings["halts"], {"checked": close_of(DAY).isoformat(timespec="minutes"), "stopped": {}})
-        self.assertEqual(page.saved_halts(self.root / "unread"), {})
+        self.assertIsNone(page.saved_halt("T01", self.root / "unread"))
+        self.save("read", stopped={"T01": {"since": "2025-09-02", "why": "Stopped"}})
+        self.assertEqual(page.saved_halt("T01", self.root / "read"), {"since": "2025-09-02", "why": "Stopped", "checked": str(SESSIONS[DAY].date())})
+        self.assertIsNone(page.saved_halt("T02", self.root / "read"))
 
     def test_losing_one_extra_never_costs_the_others(self):
         workspace, day = self.root / "extras" / "workspace", SESSIONS[DAY]
