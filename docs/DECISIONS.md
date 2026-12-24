@@ -401,6 +401,8 @@ A calm day here has no warning sign of any kind on the page, including the three
 
 **On the page.** Each sign is named with its own record and the date of the report. One of them alone barely changed how often stocks with the same estimate fell, so it does not raise the rating. Both together count as one more warning, as in decision 34. The counts there are now 14 of 100 with one warning and 22 with two among the calmest stocks, and 20 and 27 in the next group.
 
+On December 24, 2026 this gave 69 of 758 rated stocks their first sign and raised 7 others by a level. It also moved 18 from "very high" to "high". Nothing about those stocks changed: the count for stocks like them went from 50.0% to 49.8% once days with both report signs were counted apart, and "very high" starts at 50%.
+
 **One file a quarter.** The page asks the SEC for one file of about 100 MB, a week after each quarter ends, and keeps only the numbers it needs. If that fails it waits a week. This is on top of the one small request a day.
 
 **What changed after the rules were written.** Banks, lenders and funds were left out of the cash sign, because their cash moves for other reasons. That came after the first results but before its own, and the sign passed both ways. Before any result, one source changed too: the files hold no share counts from the cover page. Growth now uses the average share count that each report states for its own period and for the year before. The limit stayed the same, and the change was committed before any result.
