@@ -64,6 +64,8 @@ export interface Ratings {
   demo?: boolean;
   /** Set on the published page, which may not show Yahoo's prices. */
   online?: boolean;
+  /** TradingView's name for each stock's exchange. Only on the published page. */
+  exchanges?: Record<string, string>;
   session: string;
   usual: number;
   rated: number;

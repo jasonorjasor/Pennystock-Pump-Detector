@@ -38,7 +38,7 @@ With real stocks, after setting up as described under "Start here" and running `
 - It says when a company's latest report showed under six months of cash, or at least 1.5 times as many shares as a year before.
 - It gives no rating to stocks it was not tested on: over $5, thinly traded, or not on a U.S. exchange.
 - It asks how you heard about the stock, and answers with what the FBI and FINRA warn about. The answer is not saved and does not change the rating.
-- `page --export FOLDER` saves a version that may be shared: ratings and signs, no prices, and made-up stocks in the game. The daily run publishes it to GitHub Pages only if `runs/ratings/online.txt` exists.
+- `page --export FOLDER` saves a version that may be shared: ratings and signs, none of Yahoo's prices, TradingView's chart on request, and made-up stocks in the game. The daily run publishes it to GitHub Pages only if `runs/ratings/online.txt` exists.
 - It never calls a stock safe. The best answer the page gives is "Nothing stands out", next to "That is not a green light."
 - The model file is not in this repository. Without it, the rating uses the strongest single sign.
 

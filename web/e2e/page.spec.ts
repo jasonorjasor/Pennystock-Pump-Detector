@@ -2,15 +2,18 @@ import AxeBuilder from "@axe-core/playwright";
 import { test as base, expect, type Page } from "@playwright/test";
 
 /** Every test also fails on a script error, a missing file, or a request to any other site. */
-const test = base.extend<{ quiet: undefined }>({
+const test = base.extend<{ allowed: { site?: string }; quiet: undefined }>({
+  // biome-ignore lint/correctness/noEmptyPattern: Playwright reads the pattern.
+  allowed: async ({}, use) => use({}),
   quiet: [
-    async ({ page, baseURL }, use) => {
+    async ({ page, baseURL, allowed }, use) => {
       const problems: string[] = [];
       page.on("pageerror", (error) => problems.push(error.message));
       page.on("console", (message) => message.type() === "error" && problems.push(message.text()));
       page.on("request", (request) => {
-        if (!request.url().startsWith(baseURL ?? "") && !request.url().startsWith("data:"))
-          problems.push(`asked ${request.url()}`);
+        const url = request.url();
+        if (allowed.site && url.startsWith(allowed.site)) return;
+        if (!url.startsWith(baseURL ?? "") && !url.startsWith("data:")) problems.push(`asked ${url}`);
       });
       await use(undefined);
       expect(problems).toEqual([]);
@@ -92,6 +95,30 @@ test("the chart can be read with the keyboard", async ({ page }) => {
   await page.keyboard.press("ArrowLeft");
   await expect(readout).not.toHaveText(before ?? "");
   await expect(readout).toHaveText(/^\$[\d.,]+ at the close on /);
+});
+
+test("the published page asks before it contacts TradingView", async ({ page, allowed }) => {
+  let asked = 0;
+  await page.route("https://s3.tradingview.com/**", (route) => {
+    asked += 1;
+    return route.fulfill({ contentType: "text/javascript", body: "" });
+  });
+  await page.route("**/data/ratings.json", async (route) => {
+    const ratings = await (await route.fetch()).json();
+    await route.fulfill({ json: { ...ratings, online: true, exchanges: { DEMOA: "NASDAQ" } } });
+  });
+  await page.goto("/?stock=DEMOA");
+  const button = page.getByRole("button", { name: "Show the price chart" });
+  await expect(button).toBeVisible();
+  expect(asked).toBe(0);
+  expect(await cutOff(page)).toEqual([]);
+  expect(await barriers(page)).toEqual([]);
+  // Only from here on may the page contact it.
+  allowed.site = "https://s3.tradingview.com/";
+  await button.click();
+  await expect(page.getByRole("link", { name: "TradingView" })).toBeVisible();
+  await expect.poll(() => asked).toBe(1);
+  expect(await cutOff(page)).toEqual([]);
 });
 
 test("how the tip arrived can be answered by everyone", async ({ page }) => {

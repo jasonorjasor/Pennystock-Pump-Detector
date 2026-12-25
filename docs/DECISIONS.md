@@ -435,9 +435,11 @@ On December 24, 2026 this gave 69 of 758 rated stocks their first sign and raise
 
 ### 40. Publish the ratings, not the prices
 
-**Choice.** The public version is a folder of plain files on GitHub Pages. It has the ratings, signs and past rates. It has no chart and no quoted price, and the game uses made-up stocks.
+**Choice.** The public version is a folder of plain files on GitHub Pages. It has the ratings, signs and past rates. It quotes no price, and the game uses made-up stocks. The chart is TradingView's own, which it lets websites embed with its logo.
 
 **Why.** Yahoo's prices may not be republished. The export removes the one sign that quotes a price, then refuses to run if any other dollar amount turns up in the text.
+
+**Why a button for the chart.** Loading it tells TradingView the reader's IP address and the stock. The page says so and loads nothing from there until asked.
 
 **How.** After the daily run, one computer replaces a branch that holds a single commit, so old ratings do not pile up and the main history stays clean. It is off until a switch file exists.
 

@@ -11,6 +11,7 @@ import {
   type Stock,
 } from "./data";
 import { Line, type Note } from "./Line";
+import { Outside } from "./Outside";
 
 const BIG = 3;
 
@@ -213,6 +214,7 @@ export function Result({
   const drawn = points.length > 1;
   const say = (i: number) => `${dollars(closes[i] ?? 0)} at the close on ${day(prices?.sessions[i] ?? "")}`;
   const signs = stock?.signs ?? [];
+  const exchange = Object.hasOwn(ratings.exchanges ?? {}, found.ticker) && ratings.exchanges?.[found.ticker];
   const pitch = signs.filter((sign) => sign.pitch);
   const rest = signs.filter((sign) => !sign.pitch);
 
@@ -266,7 +268,12 @@ export function Result({
           </div>
         </>
       ) : (
-        words
+        <>
+          {words}
+          {stock && exchange && (
+            <Outside ticker={found.ticker} exchange={exchange} merged={Boolean(stock.merged)} />
+          )}
+        </>
       )}
       <div className="evidence">
         <Signs title="What they'll tell you" signs={pitch} rated={checked} />
@@ -285,9 +292,6 @@ export function Result({
         )}
         {checked &&
           [...new Set(signs.flatMap((sign) => sign.note ?? []))].map((note) => <p key={note}>{note}</p>)}
-        {checked && ratings.online && !drawn && (
-          <p>There is no price chart here, because we may not republish the prices.</p>
-        )}
         {stock && <When stock={stock} ratings={ratings} />}
       </div>
     </section>

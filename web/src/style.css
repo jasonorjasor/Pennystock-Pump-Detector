@@ -652,6 +652,35 @@ label {
   font-weight: 900;
 }
 
+/* The chart the published page borrows. */
+
+.outside {
+  max-width: 62rem;
+  margin-top: 1.8rem;
+}
+
+.outside button {
+  min-height: 3.1rem;
+  padding: 0.28rem 1.3rem 0;
+  border: 0;
+  color: var(--sign);
+  background: var(--ink);
+  font-size: 1.15rem;
+  font-weight: 900;
+}
+
+.outside .tradingview-widget-container {
+  height: clamp(17rem, 34vw, 24rem);
+  /* A frame whose scheme differs from its page gets a solid background. */
+  color-scheme: light;
+}
+
+.plain .outside p {
+  max-width: 38em;
+  margin-top: 0.7rem;
+  font-size: 1rem;
+}
+
 /* How the tip arrived. */
 
 .heard {

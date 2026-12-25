@@ -278,14 +278,19 @@ test("how the tip arrived gets an answer, and never changes the rating", async (
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(heading);
 });
 
-test("the published page has no chart, says so, and warns when it is old", async () => {
+test("the published page asks before showing an outside chart, and warns when it is old", async () => {
   vi.spyOn(Date, "now").mockReturnValue(Date.parse("2027-01-10T12:00:00Z"));
   answer({
-    "data/ratings.json": { ...ratings, online: true, session: "2026-12-22" },
+    "data/ratings.json": { ...ratings, online: true, session: "2026-12-22", exchanges: { PUMP: "NASDAQ" } },
     "data/trades.json": demoTrades,
   });
   await search("$pump");
-  await screen.findByText(/There is no price chart here/);
+  const button = await screen.findByRole("button", { name: "Show the price chart" });
+  expect(document.querySelector('script[src*="tradingview"]')).toBeNull();
+  await userEvent.click(button);
+  const script = document.querySelector('script[src*="tradingview"]') as HTMLScriptElement;
+  expect(JSON.parse(script.text).symbols).toEqual([["NASDAQ:PUMP|3M"]]);
+  expect(screen.getByRole("link", { name: "TradingView" }).getAttribute("href")).toContain("NASDAQ-PUMP");
   screen.getByText(/These ratings are 18 days old/);
 });
 

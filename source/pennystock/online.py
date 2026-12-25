@@ -1,7 +1,7 @@
 """The stock check as plain files anyone may open, and the push that puts them on GitHub Pages.
 
-Ratings and past rates may be shared. Yahoo's prices may not, so there is no chart, no quoted price, and
-the game uses made-up stocks. Nothing is published unless `runs/ratings/online.txt` exists.
+Ratings and past rates may be shared. Yahoo's prices may not, so none are quoted, the game
+uses made-up stocks, and the chart is TradingView's own, which it lets websites embed. Nothing is published unless `runs/ratings/online.txt` exists.
 """
 import json
 import re
@@ -10,10 +10,13 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from .discovery import read_registry
 from .page import DEMO, RATINGS, SITE
-from .storage import ROOT
+from .storage import DEFAULT_WORKSPACE, ROOT
 
 SWITCH, BRANCH = "online.txt", "gh-pages"
+# The exchange codes in Nasdaq's lists, and TradingView's names for them.
+EXCHANGES = {"NASDAQ": "NASDAQ", "N": "NYSE", "A": "AMEX"}
 LIMITS = re.compile(r"\$(5|250,000)(?![\d.,]*\d)")  # What the check covers, not what a stock costs.
 PRICE = re.compile(r"\s*\(?\$\d[\d,.]*\)?")
 
@@ -28,12 +31,14 @@ def shareable(ratings):
     return result
 
 
-def export(folder, ratings=RATINGS, site=SITE, demo=DEMO):
+def export(folder, ratings=RATINGS, site=SITE, demo=DEMO, workspace=DEFAULT_WORKSPACE):
     """Everything the public page needs, in a new folder."""
     folder = Path(folder)
     if not (Path(site) / "index.html").exists():
         raise FileNotFoundError("The page is not built yet. Run: npm --prefix web ci, then: npm --prefix web run build")
     public = shareable(json.loads((Path(ratings) / "ratings.json").read_text(encoding="utf-8")))
+    venues = {r["symbol"]: EXCHANGES.get(r["venue"]) for r in read_registry(workspace)["identities"]}
+    public["exchanges"] = {t: venues[t] for t in public["stocks"] if venues.get(t)}
     shutil.copytree(site, folder)
     (folder / "data").mkdir()
     (folder / "data" / "ratings.json").write_text(json.dumps(public, separators=(",", ":"), allow_nan=False), encoding="utf-8")

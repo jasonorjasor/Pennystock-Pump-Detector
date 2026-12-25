@@ -25,6 +25,10 @@ class OnlineTests(unittest.TestCase):
         (self.root / "site" / "index.html").write_text("page")
         (self.root / "ratings").mkdir()
         self.places = {"ratings": self.root / "ratings", "site": self.root / "site"}
+        listed = {"identities": [{"symbol": "AA", "venue": "A"}, {"symbol": "GONE", "venue": "N"}]}
+        registry = patch.object(online, "read_registry", return_value=listed)
+        registry.start()
+        self.addCleanup(registry.stop)
         self.write("Costs 50 cents a share or less ($0.43)")
         (self.root / "ratings" / "prices.json").write_text('{"closes": "secret"}')
         (self.root / "ratings" / "trades.json").write_text('{"trades": "secret"}')
@@ -38,6 +42,7 @@ class OnlineTests(unittest.TestCase):
         saved = json.loads((self.root / "out/data/ratings.json").read_text())
         self.assertEqual(saved["stocks"]["AA"]["signs"][0]["text"], "Costs 50 cents a share or less")
         self.assertTrue(saved["online"])
+        self.assertEqual(saved["exchanges"], {"AA": "AMEX"})
         self.assertFalse((self.root / "out/data/prices.json").exists())
         everything = "".join(p.read_text(encoding="utf-8") for p in (self.root / "out").rglob("*") if p.is_file())
         self.assertNotIn("secret", everything)
