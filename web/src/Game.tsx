@@ -77,7 +77,7 @@ export function Game({
             {!buys && (
               <p>
                 {madeUp
-                  ? "It's a made-up stock, like the others in this example."
+                  ? "It's a made-up stock, because we may not republish real prices."
                   : "It's a real stock from the past year and a half."}{" "}
                 Press the button and see what it did over the next two weeks. The money is pretend.
               </p>
@@ -98,8 +98,8 @@ export function Game({
             )}
             {enough && (
               <p>
-                We played this out 20,000 times. After {doubling.buys} buys, {outOf100(doubling.runs_lost)} of
-                100 runs had lost money.
+                {madeUp ? "With real stocks, we" : "We"} played this out 20,000 times. After {doubling.buys}{" "}
+                buys, {outOf100(doubling.runs_lost)} of 100 runs had lost money.
               </p>
             )}
           </div>

@@ -285,6 +285,9 @@ export function Result({
         )}
         {checked &&
           [...new Set(signs.flatMap((sign) => sign.note ?? []))].map((note) => <p key={note}>{note}</p>)}
+        {checked && ratings.online && !drawn && (
+          <p>There is no price chart here, because we may not republish the prices.</p>
+        )}
         {stock && <When stock={stock} ratings={ratings} />}
       </div>
     </section>

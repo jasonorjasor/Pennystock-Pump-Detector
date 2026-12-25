@@ -58,6 +58,21 @@ def daily(workspace=DEFAULT_WORKSPACE, session=None, prices_dir=None, watchlist=
     return result
 
 
+def _count_reddit():
+    """Save today's Reddit mention counts. They cannot be fetched later, and a social sign needs months of them to be tested."""
+    from . import tracker
+    from .tracker.collect import collect_reddit
+    from .tracker.store import open_store
+    if not tracker.DB_PATH.exists():
+        return "off"
+    try:
+        with open_store(tracker.DB_PATH) as store:
+            found = collect_reddit(store)
+        return f"failed ({found['error']})" if found["error"] else found["tickers"]
+    except Exception as exc:
+        return f"failed ({type(exc).__name__}: {exc})"
+
+
 def _log_model_picks(workspace, attempts=3):
     """Run the forward test if one is registered. A failure here never fails the daily job."""
     from .lab import backup, forward, market
@@ -83,8 +98,11 @@ def _log_model_picks(workspace, attempts=3):
             added, told = page.extras(kept["bars"], completed_session(), workspace)
             status |= told
             status["page"] = page.save(kept["bars"], kept["names"], forward.load(), read_registry(workspace), **added)
+            from . import online
+            status["online"] = online.daily()
         except Exception as exc:
             status["page"] = f"failed ({type(exc).__name__}: {exc})"
+        status["reddit"] = _count_reddit()
     if backed_up:
         try:
             status["backup_through"] = backup.last_saved()
@@ -212,6 +230,7 @@ def main(argv=None):
     page.add_argument("--port", type=int, default=8600)
     page.add_argument("--update", action="store_true", help="Download prices and rate every stock first; the daily run also does this")
     page.add_argument("--demo", action="store_true", help="Show made-up companies; needs no downloads")
+    page.add_argument("--export", metavar="FOLDER", help="Save the version that may be shared, without prices, and stop")
     page.add_argument("--no-open", action="store_true", help="Do not open a browser")
     args = vars(parser.parse_args(argv))
     command = args.pop("command")

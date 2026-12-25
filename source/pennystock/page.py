@@ -149,7 +149,10 @@ def server(port=8600, site=SITE, ratings=RATINGS):
     return ThreadingHTTPServer(("127.0.0.1", port), partial(_Handler, directory=str(site), ratings=ratings))
 
 
-def command(port=8600, update=False, no_open=False, demo=False):
+def command(port=8600, update=False, no_open=False, demo=False, export=None):
+    if export:
+        from . import online
+        return {"state": "exported", "folder": str(export)} | online.export(export)
     if not (SITE / "index.html").exists():
         raise FileNotFoundError("The page is not built yet. Run: npm --prefix web ci, then: npm --prefix web run build")
     if not demo and (update or not (RATINGS / FILES[0]).exists()):

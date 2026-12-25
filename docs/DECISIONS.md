@@ -423,6 +423,26 @@ On December 24, 2026 this gave 69 of 758 rated stocks their first sign and raise
 
 **Choice.** A stock can have nine signs. The three strongest stay large and the rest become one compact line each, always visible, with their own record. A "show more" button would have been shorter, but it would hide warnings from anyone who does not press it.
 
+### 39. Ask who told you, instead of scoring social media
+
+**Choice.** There is no social score. The page asks how the reader heard about the stock and answers with what the FBI and FINRA describe. It does not touch the rating.
+
+**Why no score.** One sign was written down and then tested once: a day when unusually many different accounts posted about a stock, automated ones removed. Over 1,715 days on 33 stocks there were 28 such days, and only 4 on days the price looked calm. The extra risk beyond the model was +2 points, with an interval of -15 to +21. That is no answer either way, so a number on the page would be invented. Many tools count mentions, but a count alone does not say what follows.
+
+**Why the question.** In the official warnings the scam starts with an ad or a stray message, moves to a private chat, and only then names a stock. No public data shows a private chat. The reader knows, so the page asks.
+
+**What happens next.** The daily run now saves ApeWisdom's Reddit mention counts, because they cannot be fetched later. They cover far more stocks, so a real test becomes possible after some months. The counts are not shown, because the site states no terms for republishing them.
+
+### 40. Publish the ratings, not the prices
+
+**Choice.** The public version is a folder of plain files on GitHub Pages. It has the ratings, signs and past rates. It has no chart and no quoted price, and the game uses made-up stocks.
+
+**Why.** Yahoo's prices may not be republished. The export removes the one sign that quotes a price, then refuses to run if any other dollar amount turns up in the text.
+
+**How.** After the daily run, one computer replaces a branch that holds a single commit, so old ratings do not pile up and the main history stays clean. It is off until a switch file exists.
+
+**Weak spot.** The page is only as fresh as that computer's last run. Ratings more than five days old carry a warning.
+
 ## Hard questions
 
 **Does it still look for pumps?**

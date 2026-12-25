@@ -62,6 +62,8 @@ export interface Halt {
 export interface Ratings {
   /** Set only in `web/demo`, whose companies are made up. */
   demo?: boolean;
+  /** Set on the published page, which may not show Yahoo's prices. */
+  online?: boolean;
   session: string;
   usual: number;
   rated: number;
@@ -154,6 +156,10 @@ export function find(ratings: Ratings, typed: string): Found {
 export const outOf100 = (share: number) => Math.min(99, Math.max(1, Math.round(share * 100)));
 
 /** Dates are sessions, not moments, so the reader's time zone must not shift them. */
+/** Whole days since the ratings' last close, by the reader's own clock. */
+export const age = (session: string, now = Date.now()) =>
+  Math.floor((now - Date.parse(`${session}T20:00:00Z`)) / 86_400_000);
+
 export const day = (session: string, style: Intl.DateTimeFormatOptions = {}) =>
   new Date(`${session}T00:00:00Z`).toLocaleDateString("en-US", {
     weekday: "long",

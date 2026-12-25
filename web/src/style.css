@@ -580,6 +580,10 @@ label {
   letter-spacing: -0.03em;
 }
 
+.plain .evidence p {
+  margin: 0;
+}
+
 .also {
   grid-column: 2;
   margin-top: 1.4rem;
@@ -646,6 +650,50 @@ label {
   gap: 0.6rem 2rem;
   margin-top: 1.4rem;
   font-weight: 900;
+}
+
+/* How the tip arrived. */
+
+.heard {
+  padding: clamp(2.5rem, 5vw, 4.5rem) var(--edge);
+  border-top: 6px solid;
+}
+
+.heard h2 {
+  font-size: clamp(1.7rem, 2.8vw, 2.6rem);
+  line-height: 1;
+}
+
+.ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7rem;
+  margin-block: 1.3rem;
+}
+
+.ways button {
+  min-height: 2.9rem;
+  padding: 0.3rem 1.1rem 0.1rem;
+  border: 3px solid var(--ink);
+  color: var(--ink);
+  background: none;
+  font-size: 1.1rem;
+  font-weight: 900;
+}
+
+.ways button[aria-pressed="true"] {
+  color: var(--sign);
+  background: var(--ink);
+}
+
+.heard p {
+  max-width: 38em;
+  margin-top: 0.9rem;
+  font-size: 1.15rem;
+}
+
+.heard .quiet {
+  font-size: 1rem;
 }
 
 /* The small print. */

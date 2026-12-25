@@ -37,6 +37,8 @@ With real stocks, after setting up as described under "Start here" and running `
 - It names three warnings from a stock's past: it lost 90% in a year, only started trading recently, or already doubled within days once. Four other signs that paid tools show [did not pass the same test](docs/DECISIONS.md#34-test-what-other-tools-show-before-adding-it), so they are not on the page.
 - It says when a company's latest report showed under six months of cash, or at least 1.5 times as many shares as a year before.
 - It gives no rating to stocks it was not tested on: over $5, thinly traded, or not on a U.S. exchange.
+- It asks how you heard about the stock, and answers with what the FBI and FINRA warn about. The answer is not saved and does not change the rating.
+- `page --export FOLDER` saves a version that may be shared: ratings and signs, no prices, and made-up stocks in the game. The daily run publishes it to GitHub Pages only if `runs/ratings/online.txt` exists.
 - It never calls a stock safe. The best answer the page gives is "Nothing stands out", next to "That is not a green light."
 - The model file is not in this repository. Without it, the rating uses the strongest single sign.
 
@@ -53,7 +55,7 @@ Results as of December 23, 2026. "Fell sharply" is one fixed ten-session rule us
 | Does a stock's past warn before the price does? | Three of seven signs do. On calm days, 28% of stocks that had lost 90% in a year fell sharply, against 12% of others. |
 | Do a company's own reports warn? | A little. On calm days, 15% of stocks low on cash or adding shares fast fell sharply, against 10% of others. Debts and missing sales did not pass. |
 | Can you make money from it? | Not shown. Shorting every alert earns about nothing after 1% costs each way, before borrow fees. |
-| Does social media see it coming? | No sign of it. Bluesky posts rise on the alert day, not in the five sessions before. |
+| Does social media see it coming? | No sign of it. Bluesky posts rise on the alert day, not in the five sessions before. Days with unusually many posters were not clearly worse either, but only 28 could be tested. |
 
 The first row was recorded as it happened. The market and model rows look back over stocks still listed in late 2026, so companies that disappeared earlier are missing.
 

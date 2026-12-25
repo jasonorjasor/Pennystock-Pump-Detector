@@ -1,6 +1,18 @@
 import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { clean, day, find, load, outOf100, type Prices, type Ratings, suggest, type Trades } from "./data";
+import {
+  age,
+  clean,
+  day,
+  find,
+  load,
+  outOf100,
+  type Prices,
+  type Ratings,
+  suggest,
+  type Trades,
+} from "./data";
 import { Game } from "./Game";
+import { Heard } from "./Heard";
 import { Line } from "./Line";
 import { Result } from "./Result";
 import { SendBack } from "./SendBack";
@@ -21,9 +33,15 @@ export function App() {
   const moved = useRef(false);
 
   useEffect(() => {
-    load<Ratings>("ratings").then(setRatings, () => setFailed(true));
-    // The page is complete without the chart or the game, so problems here stay quiet.
-    load<Prices>("prices").then(setPrices, () => undefined);
+    // The page is complete without the chart or the game, so problems there stay quiet.
+    load<Ratings>("ratings").then(
+      (found) => {
+        setRatings(found);
+        // The published page has no prices to ask for.
+        if (!found.online) load<Prices>("prices").then(setPrices, () => undefined);
+      },
+      () => setFailed(true),
+    );
     load<Trades>("trades").then(setTrades, () => undefined);
     const back = () => {
       setAsked(fromAddress());
@@ -94,8 +112,14 @@ export function App() {
   );
   const problem = failed && (
     <p role="alert">
-      The ratings could not be loaded. Run <code>python observatory.py page --update</code>, then reload this
-      page.
+      The ratings could not be loaded.{" "}
+      {["127.0.0.1", "localhost"].includes(window.location.hostname) ? (
+        <>
+          Run <code>python observatory.py page --update</code>, then reload this page.
+        </>
+      ) : (
+        "Try again in a few minutes."
+      )}
     </p>
   );
   const riskiest = ratings && ratings.riskiest.length > 0 && (
@@ -115,6 +139,11 @@ export function App() {
     <main>
       {ratings?.demo && (
         <p className="demo">Example data. These companies are made up; the past rates are real.</p>
+      )}
+      {ratings && !ratings.demo && age(ratings.session) > 5 && (
+        <p className="demo">
+          These ratings are {age(ratings.session)} days old, so a stock may look very different now.
+        </p>
       )}
       {asked ? (
         <>
@@ -160,13 +189,14 @@ export function App() {
         <Game
           trades={trades}
           doubling={ratings.doubling}
-          madeUp={Boolean(ratings.demo)}
+          madeUp={Boolean(ratings.demo || ratings.online)}
           check={() => {
             box.current?.focus();
             window.scrollTo(0, 0);
           }}
         />
       )}
+      {(!asked || found) && <Heard />}
       <SendBack />
       <div className="end">
         {ratings && (
@@ -206,7 +236,8 @@ export function App() {
             <p>
               <strong>What we left out.</strong> Every sign from its filings, past and reports had to pass a
               test whose rules were set before looking at the results. Ten others did not pass, such as owing
-              more than the company owns.
+              more than the company owns. There is no social media score either: on the few busy days we could
+              test, more people posting about a stock did not clearly mean a worse fall.
             </p>
             <p>
               <strong>Whether trading is stopped</strong> is read from the exchange once a day, so a stop that
@@ -227,6 +258,11 @@ export function App() {
             </p>
           )}
           <p>This is not financial advice.</p>
+          <p>
+            <a href="https://github.com/jasonorjasor/Pennystock-Pump-Detector">
+              See how it was built and tested
+            </a>
+          </p>
         </footer>
       </div>
     </main>

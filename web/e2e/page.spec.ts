@@ -94,6 +94,15 @@ test("the chart can be read with the keyboard", async ({ page }) => {
   await expect(readout).toHaveText(/^\$[\d.,]+ at the close on /);
 });
 
+test("how the tip arrived can be answered by everyone", async ({ page }) => {
+  await page.goto("/?stock=DEMOA");
+  for (const way of ["A group chat", "An ad or a video"])
+    await page.getByRole("button", { name: way }).click();
+  await expect(page.getByText("Stop if they")).toBeVisible();
+  expect(await cutOff(page)).toEqual([]);
+  expect(await barriers(page)).toEqual([]);
+});
+
 test("the game can be played and left", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Buy $500" }).click();

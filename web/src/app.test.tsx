@@ -196,7 +196,7 @@ test("pretend trades add up, and walking away ends them", async () => {
   expect(game.querySelector("h2")?.textContent).toBe("−$200");
   within(game).getByText(/doubled in March 2026\. Two weeks later your \$500 was \$300\./);
   within(game).getByText("$500 in, $300 left");
-  expect(screen.getByRole("status").textContent).toMatch(
+  expect(within(document.querySelector(".game") as HTMLElement).getByRole("status").textContent).toMatch(
     /^(AAA|BBB) went down 40%\. \$500 in, \$300 left\.$/,
   );
   expect(game.querySelectorAll(".after")).toHaveLength(1);
@@ -263,6 +263,30 @@ test("a long list of signs shrinks after the third, and hides none", async () =>
   await userEvent.type(screen.getByLabelText("Check another"), "FOUR{Enter}");
   await screen.findByRole("heading", { name: "Sign 2" });
   expect(screen.queryByRole("heading", { name: /^Also/ })).toBeNull();
+});
+
+test("how the tip arrived gets an answer, and never changes the rating", async () => {
+  await search("$pump");
+  const heading = (await screen.findByRole("heading", { level: 1 })).textContent;
+  const heard = within(document.querySelector(".heard") as HTMLElement);
+  await userEvent.click(heard.getByRole("button", { name: "A group chat" }));
+  heard.getByText(/how the scam usually runs/);
+  heard.getByText(/want a screenshot of your trade/);
+  await userEvent.click(heard.getByRole("button", { name: "A friend" }));
+  heard.getByText(/Ask where they heard it/);
+  expect(heard.queryByText(/want a screenshot of your trade/)).toBeNull();
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(heading);
+});
+
+test("the published page has no chart, says so, and warns when it is old", async () => {
+  vi.spyOn(Date, "now").mockReturnValue(Date.parse("2027-01-10T12:00:00Z"));
+  answer({
+    "data/ratings.json": { ...ratings, online: true, session: "2026-12-22" },
+    "data/trades.json": demoTrades,
+  });
+  await search("$pump");
+  await screen.findByText(/There is no price chart here/);
+  screen.getByText(/These ratings are 18 days old/);
 });
 
 test("a filing is counted, dated, explained once and linked", async () => {
