@@ -409,6 +409,16 @@ On December 24, 2026 this gave 69 of 758 rated stocks their first sign and raise
 
 **Weak spots.** A tenth to a fifth of days have no recent number, and the page says so instead of counting them as fine. Companies delisted before late 2026 are missing, as in every test here.
 
+### 37. Test with a real browser and with odd data
+
+**Choice.** GitHub opens the built page in a real browser on every change, at computer and phone size and in both color versions. Playwright drives it, and axe-core checks that people with poor eyesight or screen readers can use it. Hypothesis tries four rules on made-up price histories with halts, missing days and splits that were recorded wrongly or not at all.
+
+**Why.** The earlier page tests ran in an imitation browser that draws nothing, so cut-off or unreadable text could pass. The price tests used clean examples, but most real bugs here came from messy data.
+
+**Testing the tests.** Faults were planted on purpose, and the first version missed three. The page clips what is too wide, so text ran off the edge unnoticed. Only one of the two color versions was checked. And a sign that peeked at later prices passed, because most made-up histories had too many gaps to reach that rule. All three are caught now, and a test fails if it hardly ever reaches its rule.
+
+**Not a dependency.** Hypothesis is only needed for testing, so it stays out of the locked packages that the live study runs on.
+
 ## Hard questions
 
 **Does it still look for pumps?**

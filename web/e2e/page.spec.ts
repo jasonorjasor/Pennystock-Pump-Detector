@@ -1,0 +1,105 @@
+import AxeBuilder from "@axe-core/playwright";
+import { test as base, expect, type Page } from "@playwright/test";
+
+/** Every test also fails on a script error, a missing file, or a request to any other site. */
+const test = base.extend<{ quiet: undefined }>({
+  quiet: [
+    async ({ page, baseURL }, use) => {
+      const problems: string[] = [];
+      page.on("pageerror", (error) => problems.push(error.message));
+      page.on("console", (message) => message.type() === "error" && problems.push(message.text()));
+      page.on("request", (request) => {
+        if (!request.url().startsWith(baseURL ?? "") && !request.url().startsWith("data:"))
+          problems.push(`asked ${request.url()}`);
+      });
+      await use(undefined);
+      expect(problems).toEqual([]);
+    },
+    { auto: true },
+  ],
+});
+
+/** The page clips what is too wide instead of scrolling, so the words themselves are measured. */
+const cutOff = (page: Page) =>
+  page.evaluate(() => {
+    const words = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const found: string[] = [];
+    while (words.nextNode()) {
+      const text = words.currentNode;
+      if (!text.textContent?.trim() || text.parentElement?.closest(".unseen, datalist, script, style"))
+        continue;
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      const { left, right, width } = range.getBoundingClientRect();
+      if (width && (left < -1 || right > document.documentElement.clientWidth + 1))
+        found.push(text.textContent);
+    }
+    return found;
+  });
+
+/** Problems axe is sure of, and any text whose contrast it could not judge. */
+const barriers = async (page: Page) => {
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  // Axe does not judge text on top of a drawing, so the drawing is hidden for a second look.
+  await page.addStyleTag({ content: "svg { display: none !important; }" });
+  const contrast = await new AxeBuilder({ page }).withRules("color-contrast").analyze();
+  return [...violations, ...contrast.violations, ...contrast.incomplete].map((problem) => [
+    problem.id,
+    problem.nodes.map((node) => `${node.target.join(" ")}: ${node.any[0]?.message}`),
+  ]);
+};
+
+const SCREENS = {
+  "the front page": ["/", "You are not early."],
+  "a risky stock": ["/?stock=DEMOA", /of 100 stocks like DEMOA soon fell sharply/],
+  "a quiet stock": ["/?stock=DEMOB", "Nothing stands out about DEMOB."],
+  "a stock with report signs": ["/?stock=DEMOF", /of 100 stocks like DEMOF soon fell sharply/],
+  "a stopped stock": ["/?stock=DEMOG", "Trading in DEMOG is stopped."],
+  "a stock over $5": ["/?stock=DEMOE", "We can't rate DEMOE."],
+  "an unknown name": ["/?stock=ZZZZ", "No ticker called “ZZZZ”"],
+} as const;
+
+for (const [name, [address, heading]] of Object.entries(SCREENS))
+  test(`${name} opens, fits the screen, and can be used by everyone`, async ({ page }) => {
+    await page.goto(address);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(heading);
+    await page.getByText("How this works, and what it can't tell you").click();
+    expect(await cutOff(page)).toEqual([]);
+    // Black on yellow by day, yellow on black for people whose computer is set to dark.
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme });
+      expect(await barriers(page), colorScheme).toEqual([]);
+    }
+  });
+
+test("a search can be typed, shared by its address, and undone with the back button", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel("What did they tell you to buy?").fill("$demoa");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\?stock=DEMOA$/);
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+  await expect(page).toHaveTitle("DEMOA: Very high risk");
+  await page.goBack();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("You are not early.");
+});
+
+test("the chart can be read with the keyboard", async ({ page }) => {
+  await page.goto("/?stock=DEMOA");
+  const readout = page.locator(".readout");
+  const before = await readout.textContent();
+  await page.getByLabel(/Closing price of DEMOA/).focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(readout).not.toHaveText(before ?? "");
+  await expect(readout).toHaveText(/^\$[\d.,]+ at the close on /);
+});
+
+test("the game can be played and left", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Buy $500" }).click();
+  await page.getByRole("button", { name: /Win it back|Buy another/ }).click();
+  await expect(page.locator(".sum")).toHaveText(/^\$1,000 in, /);
+  expect(await cutOff(page)).toEqual([]);
+  await page.getByRole("button", { name: "Walk away" }).click();
+  await page.getByRole("button", { name: "Check a real one" }).click();
+  await expect(page.getByLabel("What did they tell you to buy?")).toBeFocused();
+});

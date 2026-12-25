@@ -6,7 +6,7 @@ Warns people about penny-stock traps before they buy. Type in a ticker and see w
 
 | Part | Built with |
 |---|---|
-| The page | React and TypeScript in [`web/`](web/), tested with Vitest |
+| The page | React and TypeScript in [`web/`](web/), tested with Vitest, and in a real browser with Playwright |
 | The rating | A scikit-learn model trained on two years of the whole market, then frozen and [registered](docs/forward_test_registration.json) before its live test |
 | The daily work | Python and pandas, run on a schedule, with a Docker image and an encrypted price backup on GitHub Actions |
 
@@ -243,7 +243,7 @@ See [Decisions](docs/DECISIONS.md) for why it works this way and where it is wea
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-The suite runs offline on fixed data, including the market lab, missed-session recovery, the social tracker, Streamlit interaction, discovery ranking, review gates, universe snapshots, social coverage, and repeatable daily runs. Local validation used Python 3.14.3. The page has its own tests: `npm --prefix web test`. CI runs on Python 3.12 and 3.14, inside the Docker image, and on the page. `requirements.lock` pins every package with hashes for Python 3.14; `requirements-tested.txt` lists only the direct ones.
+The suite runs offline on fixed data, including the market lab, missed-session recovery, the social tracker, Streamlit interaction, discovery ranking, review gates, universe snapshots, social coverage, and repeatable daily runs. Local validation used Python 3.14.3. `tests/test_odd_data.py` tries the price rules on made-up histories and needs `pip install hypothesis`; without it, those tests are skipped. The page has its own tests: `npm --prefix web test`. `npm --prefix web run test:browser` opens the built page in a real browser at computer and phone size and checks it for people with poor eyesight or screen readers. It needs `npx playwright install chromium` once, inside `web/`. CI runs on Python 3.12 and 3.14, inside the Docker image, and on the page. `requirements.lock` pins every package with hashes for Python 3.14; `requirements-tested.txt` lists only the direct ones.
 
 ## License
 

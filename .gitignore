@@ -27,6 +27,7 @@ node_modules/
 htmlcov/
 coverage.xml
 test-results/
+playwright-report/
 *.log
 *.tmp
 *.bak

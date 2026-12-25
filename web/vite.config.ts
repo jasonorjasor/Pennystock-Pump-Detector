@@ -7,5 +7,5 @@ export default defineConfig({
   plugins: [react()],
   // While developing, the ratings come from `python observatory.py page`.
   server: { proxy: { "/data": "http://127.0.0.1:8600" } },
-  test: { environment: "happy-dom" },
+  test: { environment: "happy-dom", include: ["src/**/*.test.{ts,tsx}"] },
 });
