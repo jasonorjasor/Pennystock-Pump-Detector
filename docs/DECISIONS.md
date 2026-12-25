@@ -475,6 +475,31 @@ That comparison leaves out posts made on the jump day itself, because daily pric
 
 **Weak spot.** Companies delisted before 2026 are missing, and those are often the worst cases. Large subreddits are not r/pennystocks. The stricter comparison was chosen after seeing the first result.
 
+### 43. Put the delisted companies back, and check whether anything changes
+
+**The problem.** Yahoo drops a company when it leaves the exchange. So every backtest here had only seen companies that survived until late 2026. This is called survivorship bias, and it usually makes results look better than they were.
+
+**What was done.** The SEC's delisting notices since June 2024 name 1,464 companies that had filed reports, leaving out shell companies. The cover pages of their reports gave a stock symbol for 1,405 of them. Alpaca's free data has prices for 99% of the ones asked for. After removing companies Yahoo still has under another symbol, 353 were penny stocks at some point. 140 of them were last seen under $1. The rules were committed before any result was seen, and the same tests were run again, unchanged.
+
+**Two checks came first.** For 117 stocks that both sources have, Yahoo and Alpaca gave the same answer to "did it fall sharply" on 99.85% of days. After the run, 300 random outcomes were worked out again from the raw files, and all matched.
+
+| | Before | With delisted companies |
+|---|---|---|
+| Stocks | 2,133 | 2,469 |
+| Fell sharply, all days | 19.7% | 20.0% |
+| Fell sharply after an alert | 36.6% | 37.5% |
+| Alert against similar days | +15.6 points | +16.0 points |
+| The model's picks that fell sharply | 63.4% | 64.7% |
+| Lower ten sessions after doubling | 75 of 100 | 75 of 100 |
+
+**What it means.** The results did not depend on the missing companies. All seven signs from filings, past and reports that the page shows still pass. The delisted companies did fall more often (23.4% of days, against 19.7%), and the model gave them higher estimates without knowing they would be delisted. But they are 8% of the days, so the average moves little.
+
+**What did not change.** Two signs that failed before now pass: repeated share sales, and owing more than the company owns. They stay off the page, because the rule written beforehand says this is a check and not a second chance. The frozen live model was not touched.
+
+**Two mistakes in the data, found before the results.** The first way of spotting renamed companies missed many, because dividends and splits change old prices. And after trading stops, Alpaca repeats the last price with no volume, which would have looked like a calm stock.
+
+**Weak spot.** The last ten sessions before trading stopped have no outcome, and these are often the worst. Depending on how they went, the overall rate is between 19.9% and 20.1%. 59 companies had no usable symbol. Prices after a stock leaves the exchange are not included.
+
 ## Hard questions
 
 **Does it still look for pumps?**
@@ -496,7 +521,7 @@ Not based on this evidence. A few huge spikes erase most of the gain from shorti
 A second machine has already saved that day's prices, before the next open. The next run turns them into the same picks. If both fail, the session is missed and stays missed.
 
 **What is the biggest flaw?**
-The market history leaves out companies that were delisted before late 2026. The live test does not have that problem, because it follows whatever is listed on the day.
+It used to be that the market history left out delisted companies. Putting 353 of them back changed the results by about a point (decision 43). What remains is that the past was already known when the project was designed. Only the live test can settle that, and it needs months.
 
 **What would you do differently?**
 Register the ordinary-day and volatility comparisons on day one, and run the collector somewhere that is always on.

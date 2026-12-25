@@ -32,6 +32,7 @@ and once as if all of them did where the last price was $1 or less.
 Changed after looking at the data and before any result: how a company is recognized as already there, and days
 without a trade are dropped. Both are explained where they happen.
 """
+import gzip
 import json
 import shutil
 from pathlib import Path
@@ -40,9 +41,9 @@ import numpy as np
 import pandas as pd
 
 from ..storage import atomic_text, save_json
-from . import MARKET_DIR, events, market
+from . import MARKET_DIR, events, market, past
 
-FULL_DIR = MARKET_DIR.parent / "market_full"
+FULL_DIR, PRICES = MARKET_DIR.parent / "market_full", MARKET_DIR.parent / "gone"
 SUFFIX = ".gone"  # Old symbols are often given to another company, so removed ones get their own name.
 COVERED, SAME_ANSWER, SAME_RATE, SHARED, DAYS, RECENT = .85, .98, .005, .5, 20, 250
 FIELDS = {"o": "Open", "h": "High", "l": "Low", "c": "Close", "v": "Volume"}
@@ -149,3 +150,26 @@ def combine(gone, ciks, folder=MARKET_DIR, full=FULL_DIR):
     atomic_text(full / "filings" / "companies.json", json.dumps(names | {t: int(c) for t, c in ciks.items()}))
     save_json(full / "gone.json", {"stocks": int(gone.ticker.nunique()), "days": len(gone)})
     return full
+
+
+def build(folder=MARKET_DIR, prices=PRICES, full=FULL_DIR):
+    """Check the downloaded prices, and only if both checks pass, make the combined folder.
+
+    Afterwards run `lab build`, `filings`, `past` and `statements` with `--folder` set to it.
+    """
+    prices, wanted = Path(prices), []
+    for job in json.loads((prices / "jobs.json").read_text(encoding="utf-8")):
+        wanted.append(json.loads(gzip.decompress((prices / "prices" / f"{job['name']}.json.gz").read_bytes())))
+    removed, control = ([s for s in wanted if s["name"].endswith(SUFFIX) == own] for own in (True, False))
+    listed, end = past.history(folder), pd.Timestamp(control[0]["end"])
+    both = pd.concat([tidy(s["raw"], s["adjusted"], s["symbol"], s["removed"]) for s in control], ignore_index=True)
+    same = agree(listed[listed.ticker.isin(both.ticker) & listed.date.between(market.START, end)], both[both.date >= market.START])
+    checks = {"covered": sum(s["days"] > 0 for s in removed) / len(removed)} | same
+    if checks["covered"] < COVERED or same["same_answer"] < SAME_ANSWER or abs(same["fell"] - same["fell_new"]) >= SAME_RATE:
+        return {"state": "stopped"} | checks
+    gone = pd.concat([tidy(s["raw"], s["adjusted"], s["name"], s["removed"]) for s in removed], ignore_index=True)
+    found = already_there(gone, listed)
+    gone = gone[~gone.ticker.isin(found.ticker[found.twice])]
+    kept = set(gone.ticker)
+    combine(gone, {s["name"]: s["cik"] for s in removed if s["name"] in kept}, folder, full)
+    return {"state": "complete", "already_there": int(found.twice.sum()), "added": len(kept)} | checks

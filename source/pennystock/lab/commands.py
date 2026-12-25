@@ -26,6 +26,7 @@ def add_parser(sub):
     sec = actions.add_parser("filings", help="Test whether SEC filings warn early, after `lab build`; needs SEC_CONTACT set to download")
     before = actions.add_parser("past", help="Test whether a stock's age, splits or insiders warn early, after `lab filings`")
     actions.add_parser("talk", help="Compare when people posted with when the price jumped, after `lab build` and `social collect`")
+    actions.add_parser("gone", help="Add delisted companies in a second folder, after scripts/get_removed_prices.py")
     own = actions.add_parser("statements", help="Test whether cash, share counts, debts or sales warn early, after `lab past`; needs SEC_CONTACT set to download")
     for parser in (get, build, count, sec, before, own):
         parser.add_argument("--folder", type=Path, default=MARKET_DIR)
@@ -87,6 +88,9 @@ def run(workspace, lab_action, folder, through=None):
             return got
         found = past.evaluate(folder)
         return {"state": "complete", "results": str(Path(folder) / "past.json"), "useful": [n for n, r in found["signs"].items() if r["useful"]]}
+    if lab_action == "gone":
+        from . import gone
+        return gone.build()
     if lab_action == "talk":
         from . import talk
         return {"state": "complete"} | talk.evaluate(folder)

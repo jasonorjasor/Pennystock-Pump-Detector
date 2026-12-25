@@ -250,8 +250,8 @@ export function App() {
             </p>
             <p>
               <strong>It can't tell you</strong> whether a stock is being manipulated, why it moved, or what
-              will happen to this one. It leaves out companies that were delisted before late 2026, so real
-              results were probably worse.
+              will happen to this one. These numbers leave out companies that had been delisted by late 2026.
+              When we added 353 of them back as a check, sharp falls were slightly more common.
             </p>
           </details>
         )}
