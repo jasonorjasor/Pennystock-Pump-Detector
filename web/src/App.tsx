@@ -142,7 +142,8 @@ export function App() {
       )}
       {ratings && !ratings.demo && age(ratings.session) > 5 && (
         <p className="demo">
-          These ratings are {age(ratings.session)} days old, so a stock may look very different now.
+          These ratings are {Math.floor(age(ratings.session))} days old, so a stock may look very different
+          now.
         </p>
       )}
       {asked ? (

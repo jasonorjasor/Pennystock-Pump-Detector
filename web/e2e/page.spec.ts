@@ -125,7 +125,7 @@ test("how the tip arrived can be answered by everyone", async ({ page }) => {
   await page.goto("/?stock=DEMOA");
   for (const way of ["A group chat", "An ad or a video"])
     await page.getByRole("button", { name: way }).click();
-  await expect(page.getByText("Stop if they")).toBeVisible();
+  await expect(page.getByText("stop if they")).toBeVisible();
   expect(await cutOff(page)).toEqual([]);
   expect(await barriers(page)).toEqual([]);
 });

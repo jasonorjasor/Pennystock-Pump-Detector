@@ -437,13 +437,13 @@ On December 24, 2026 this gave 69 of 758 rated stocks their first sign and raise
 
 **Choice.** The public version is a folder of plain files on GitHub Pages. It has the ratings, signs and past rates. It quotes no price, and the game uses made-up stocks. The chart is TradingView's own, which it lets websites embed with its logo.
 
-**Why.** Yahoo's prices may not be republished. The export removes the one sign that quotes a price, then refuses to run if any other dollar amount turns up in the text.
+**Why.** Yahoo's prices may not be republished. The first version looked for dollar amounts, and a review found that "43 cents", a bare number or a new field would slip past. So it now works the other way around. Every field and sentence must be on a list, every rate must be in the reference file, and company names come from the exchanges. Anything else stops the export. The one sign that quotes a price loses the price.
 
 **Why a button for the chart.** Loading it tells TradingView the reader's IP address and the stock. The page says so and loads nothing from there until asked.
 
 **How.** After the daily run, one computer replaces a branch that holds a single commit, so old ratings do not pile up and the main history stays clean. It is off until a switch file exists.
 
-**Weak spot.** The page is only as fresh as that computer's last run. Ratings more than five days old carry a warning.
+**Weak spot.** A new wording stops the daily update until it is added to the list, and the page keeps its last ratings meanwhile. A test covers every sentence the check can write, and the daily briefing says what happened. The page is only as fresh as that computer's last run. Ratings more than five days old carry a warning.
 
 ## Hard questions
 

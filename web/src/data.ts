@@ -158,9 +158,9 @@ export function find(ratings: Ratings, typed: string): Found {
 export const outOf100 = (share: number) => Math.min(99, Math.max(1, Math.round(share * 100)));
 
 /** Dates are sessions, not moments, so the reader's time zone must not shift them. */
-/** Whole days since the ratings' last close, by the reader's own clock. */
+/** Days since the ratings' last close, by the reader's own clock. No close is earlier than 17:00 UTC. */
 export const age = (session: string, now = Date.now()) =>
-  Math.floor((now - Date.parse(`${session}T20:00:00Z`)) / 86_400_000);
+  (now - Date.parse(`${session}T17:00:00Z`)) / 86_400_000;
 
 export const day = (session: string, style: Intl.DateTimeFormatOptions = {}) =>
   new Date(`${session}T00:00:00Z`).toLocaleDateString("en-US", {

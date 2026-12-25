@@ -269,12 +269,13 @@ test("how the tip arrived gets an answer, and never changes the rating", async (
   await search("$pump");
   const heading = (await screen.findByRole("heading", { level: 1 })).textContent;
   const heard = within(document.querySelector(".heard") as HTMLElement);
+  // The warning that matters most needs no click.
+  heard.getByText(/want a screenshot of your trade/);
   await userEvent.click(heard.getByRole("button", { name: "A group chat" }));
   heard.getByText(/how the scam usually runs/);
-  heard.getByText(/want a screenshot of your trade/);
   await userEvent.click(heard.getByRole("button", { name: "A friend" }));
   heard.getByText(/Ask where they heard it/);
-  expect(heard.queryByText(/want a screenshot of your trade/)).toBeNull();
+  heard.getByText(/want a screenshot of your trade/);
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(heading);
 });
 
@@ -292,6 +293,22 @@ test("the published page asks before showing an outside chart, and warns when it
   expect(JSON.parse(script.text).symbols).toEqual([["NASDAQ:PUMP|3M"]]);
   expect(screen.getByRole("link", { name: "TradingView" }).getAttribute("href")).toContain("NASDAQ-PUMP");
   screen.getByText(/These ratings are 18 days old/);
+});
+
+test("the age warning starts right after five days", async () => {
+  // The market closed early that day, at 18:00 UTC.
+  for (const [now, old] of [
+    ["2026-12-28T14:00:00Z", false],
+    ["2026-12-29T16:00:00Z", false],
+    ["2026-12-29T18:01:00Z", true],
+  ] as const) {
+    vi.spyOn(Date, "now").mockReturnValue(Date.parse(now));
+    answer({ "data/ratings.json": { ...ratings, demo: undefined, session: "2026-12-24" } });
+    const { unmount } = render(<App />);
+    await screen.findByText(/stocks rated/);
+    expect(Boolean(screen.queryByText(/These ratings are 5 days old/)), now).toBe(old);
+    unmount();
+  }
 });
 
 test("a filing is counted, dated, explained once and linked", async () => {

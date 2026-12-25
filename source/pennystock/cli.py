@@ -111,7 +111,8 @@ def _log_model_picks(workspace, attempts=3):
     path = Path(workspace) / "briefing.md"
     from .storage import atomic_text
     atomic_text(path, path.read_text(encoding="utf-8") + f"\nModel picks: {status['state']} {status.get('picks', '')}\n"
-                f"\nRecovered from the backup: {', '.join(status.get('recovered', [])) or 'none'}. Backup holds prices through: {status.get('backup_through', 'not used here')}\n")
+                f"\nRecovered from the backup: {', '.join(status.get('recovered', [])) or 'none'}. Backup holds prices through: {status.get('backup_through', 'not used here')}\n"
+                + (f"\nPublic page: {status['online']}\n" if "online" in status else ""))
     return status
 
 

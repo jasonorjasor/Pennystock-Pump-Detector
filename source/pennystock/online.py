@@ -12,23 +12,14 @@ from pathlib import Path
 
 from .discovery import read_registry
 from .page import DEMO, RATINGS, SITE
+from .shareable import shareable
 from .storage import DEFAULT_WORKSPACE, ROOT
 
 SWITCH, BRANCH = "online.txt", "gh-pages"
 # The exchange codes in Nasdaq's lists, and TradingView's names for them.
 EXCHANGES = {"NASDAQ": "NASDAQ", "N": "NYSE", "A": "AMEX"}
-LIMITS = re.compile(r"\$(5|250,000)(?![\d.,]*\d)")  # What the check covers, not what a stock costs.
-PRICE = re.compile(r"\s*\(?\$\d[\d,.]*\)?")
-
-
-def shareable(ratings):
-    """The ratings without a single price in them."""
-    stocks = {t: s | {"signs": [sign | {"text": PRICE.sub("", sign["text"])} for sign in s["signs"]]} for t, s in ratings["stocks"].items()}
-    result = ratings | {"online": True, "stocks": stocks}
-    said = [s["message"] for s in stocks.values()] + [sign["text"] for s in stocks.values() for sign in s["signs"]]
-    if any("$" in LIMITS.sub("", text) for text in said):
-        raise ValueError("A price is left in the ratings, so nothing was published")
-    return result
+# What a built page is made of. Anything else beside it stays on this computer.
+PAGE = re.compile(r"index\.html|share\.jpg|assets/[\w-]+\.(js|css|woff2)")
 
 
 def export(folder, ratings=RATINGS, site=SITE, demo=DEMO, workspace=DEFAULT_WORKSPACE):
@@ -36,8 +27,11 @@ def export(folder, ratings=RATINGS, site=SITE, demo=DEMO, workspace=DEFAULT_WORK
     folder = Path(folder)
     if not (Path(site) / "index.html").exists():
         raise FileNotFoundError("The page is not built yet. Run: npm --prefix web ci, then: npm --prefix web run build")
-    public = shareable(json.loads((Path(ratings) / "ratings.json").read_text(encoding="utf-8")))
-    venues = {r["symbol"]: EXCHANGES.get(r["venue"]) for r in read_registry(workspace)["identities"]}
+    if extra := [name for name in (p.relative_to(site).as_posix() for p in Path(site).rglob("*") if p.is_file()) if not PAGE.fullmatch(name)]:
+        raise ValueError(f"{extra[0]} is not part of the page, so nothing was published")
+    listed = read_registry(workspace)["identities"]
+    public = shareable(json.loads((Path(ratings) / "ratings.json").read_text(encoding="utf-8")), {r["symbol"]: r["issuer"] for r in listed})
+    venues = {r["symbol"]: EXCHANGES.get(r["venue"]) for r in listed}
     public["exchanges"] = {t: venues[t] for t in public["stocks"] if venues.get(t)}
     shutil.copytree(site, folder)
     (folder / "data").mkdir()

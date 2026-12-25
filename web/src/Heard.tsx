@@ -7,10 +7,9 @@ const POSING = (
 );
 
 /** How the tip arrived says more than the chart. The first three are how the scams in the official warnings start. */
-const WAYS: { way: string; stop: boolean; says: ReactNode }[] = [
+const WAYS: { way: string; says: ReactNode }[] = [
   {
     way: "A group chat",
-    stop: true,
     says: (
       <>
         This is how the scam usually runs. An ad or a stray text leads to a private chat, and the chat pushes
@@ -21,7 +20,6 @@ const WAYS: { way: string; stop: boolean; says: ReactNode }[] = [
   },
   {
     way: "A stranger who messaged me",
-    stop: true,
     says: (
       <>
         A message sent to you “by accident” is a known way in. They get friendly first, and may let you win a
@@ -31,7 +29,6 @@ const WAYS: { way: string; stop: boolean; says: ReactNode }[] = [
   },
   {
     way: "An ad or a video",
-    stop: true,
     says: (
       <>
         The person in it may not be real. Scammers copy the names of actual advisers and use deepfake videos
@@ -42,12 +39,10 @@ const WAYS: { way: string; stop: boolean; says: ReactNode }[] = [
   },
   {
     way: "A friend",
-    stop: false,
     says: "Your friend probably means it. Ask where they heard it. If the answer is a chat, a stranger or an ad, that is where you heard it too.",
   },
   {
     way: "I found it myself",
-    stop: false,
     says: "Ask why you saw it today. Lists of the day's biggest movers show a stock after it has jumped, not before.",
   },
 ];
@@ -65,16 +60,12 @@ export function Heard() {
           </button>
         ))}
       </div>
-      <div role="status">
-        {answer && <p>{answer.says}</p>}
-        {answer?.stop && (
-          <p>
-            <strong>Stop if they</strong> tell you exactly when and at what price to buy, want a screenshot of
-            your trade, suggest borrowing money, or promise to win back a loss if you send more. You can
-            report them to the <a href="https://www.ic3.gov/">FBI</a>.
-          </p>
-        )}
-      </div>
+      <div role="status">{answer && <p>{answer.says}</p>}</div>
+      <p>
+        <strong>However you heard, stop if they</strong> tell you exactly when and at what price to buy, want
+        a screenshot of your trade, suggest borrowing money, or promise to win back a loss if you send more.
+        You can report them to the <a href="https://www.ic3.gov/">FBI</a>.
+      </p>
       <p className="quiet">
         Your answer stays on this page. It is not saved or sent, and it does not change the rating.
       </p>

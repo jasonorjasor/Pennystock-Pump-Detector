@@ -41,7 +41,7 @@
       "company": "Example Rocket Labs, Inc. - Class A Common Stock",
       "state": "checked",
       "session": "2026-12-18",
-      "message": "Similar stocks fell sharply 81% of the time.",
+      "message": "Stocks that looked like DEMOA fell sharply 81% of the time. For penny stocks overall it is 21%.",
       "signs": [
         {
           "text": "Already up 172% in six trading days",
@@ -66,7 +66,7 @@
       "company": "Example Water Company - Common Stock",
       "state": "checked",
       "session": "2026-12-18",
-      "message": "Similar stocks fell sharply 7% of the time.",
+      "message": "Stocks that looked like DEMOB fell sharply 7% of the time. For penny stocks overall it is 21%.",
       "signs": [],
       "level": "No warning signs found",
       "fell": 0.0692,
@@ -79,7 +79,7 @@
       "company": "Example Biotech Corp. - Common Stock",
       "state": "checked",
       "session": "2026-12-18",
-      "message": "Stocks that looked like DEMOC and had two or more warnings in their past or filings fell sharply 53% of the time.",
+      "message": "Stocks that looked like DEMOC and had two or more warnings in their past or filings fell sharply 53% of the time. For penny stocks overall it is 21%.",
       "signs": [
         {
           "text": "The exchange lists it as not meeting its rules",
@@ -137,7 +137,7 @@
       "company": "Example Energy Holdings, Inc. - Common Stock",
       "state": "checked",
       "session": "2026-12-18",
-      "message": "Stocks that looked like DEMOF and had two or more warnings in their past or filings fell sharply 35% of the time.",
+      "message": "Stocks that looked like DEMOF and had two or more warnings in their past or filings fell sharply 35% of the time. For penny stocks overall it is 21%.",
       "signs": [
         {
           "text": "Filed to put more shares up for sale (November 24)",
