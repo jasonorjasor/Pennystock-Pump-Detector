@@ -28,6 +28,9 @@ they do here: this is a check on what is shown, not a second chance.
 The last ten sessions before a removal have no ten-session outcome, and the rule leaves them out. For a
 bankrupt company those are the worst days. So a range is given too: once as if none of those days fell sharply,
 and once as if all of them did where the last price was $1 or less.
+
+Changed after looking at the data and before any result: how a company is recognized as already there, and days
+without a trade are dropped. Both are explained where they happen.
 """
 import json
 import shutil
@@ -41,7 +44,7 @@ from . import MARKET_DIR, events, market
 
 FULL_DIR = MARKET_DIR.parent / "market_full"
 SUFFIX = ".gone"  # Old symbols are often given to another company, so removed ones get their own name.
-COVERED, SAME_ANSWER, SAME_RATE, SHARED = .85, .98, .005, .5
+COVERED, SAME_ANSWER, SAME_RATE, SHARED, DAYS, RECENT = .85, .98, .005, .5, 20, 250
 FIELDS = {"o": "Open", "h": "High", "l": "Low", "c": "Close", "v": "Volume"}
 
 
@@ -63,6 +66,8 @@ def tidy(rows, adjusted, name, removed):
     out = out.rename(columns=FIELDS).reset_index()
     out["date"] = pd.to_datetime(out.t, utc=True).dt.tz_convert("America/New_York").dt.tz_localize(None).dt.normalize()
     out = out[out.date <= pd.Timestamp(removed) + pd.Timedelta(days=10)]
+    # Once trading stops, the source repeats the last price with no volume. Those are not trading days.
+    out = out[out.Volume.gt(0)]
     # A gap of half a year means the symbol belonged to someone else before it.
     away = out.date.diff().dt.days.gt(180)
     if away.any():
@@ -78,14 +83,33 @@ def on_tape(long):
     return fixed.assign(tape=(fixed.Close * np.exp(after)).round(2))
 
 
+def _moves(long, dates):
+    """Daily changes, days by stocks. Tiny ones are left out, because many stocks share them by chance."""
+    table = long.pivot_table(index="date", columns="ticker", values="Close").pct_change(fill_method=None).reindex(dates)
+    return table.where(table.abs().ge(.004) & table.abs().le(3)).astype("float32")
+
+
 def already_there(gone, listed):
-    """Removed stocks whose days are also in the old data, under any symbol: a rename or a new holding company."""
-    a, b = on_tape(gone), on_tape(listed[listed.date >= gone.date.min()])
-    # Price and volume together identify a stock's day; volumes are compared to about 5%.
-    a["size"], b["size"] = (np.round(np.log(t.Volume.clip(lower=1)) * 10) for t in (a, b))
-    pairs = a[["ticker", "date", "tape", "size"]].merge(b[["ticker", "date", "tape", "size"]], on=["date", "tape", "size"], suffixes=("", "_old"))
-    best = pairs.groupby(["ticker", "ticker_old"]).size().groupby("ticker").max()
-    return sorted(best.index[best / a.groupby("ticker").size().reindex(best.index) >= SHARED])
+    """Removed stocks that the old data also has, under any symbol: a rename, a move or a new holding company.
+
+    The first version compared prices and volumes. Before any result was looked at, it turned out to miss
+    clear renames, because dividends and later splits change the old prices Yahoo shows. Daily changes stay.
+    At least `DAYS` days must match: a few quiet days can match a bond by chance.
+    """
+    recent = gone[gone.groupby("ticker").date.rank(ascending=False) <= RECENT]
+    dates = pd.DatetimeIndex(np.sort(recent.date.unique()))
+    ours, theirs = _moves(recent, dates), _moves(listed[listed.date.between(dates[0] - pd.Timedelta(days=7), dates[-1])], dates)
+    names, theirs, rows = theirs.columns, theirs.to_numpy(), []
+    for ticker in ours:
+        own = ours[ticker].to_numpy()
+        days = np.flatnonzero(~np.isnan(own))
+        part = theirs[days]
+        shared, same = (~np.isnan(part)).sum(0), (np.abs(part - own[days, None]) < .004).sum(0)
+        share = np.where(same >= DAYS, same / np.maximum(shared, 1), 0)
+        best = int(share.argmax())
+        rows.append((ticker, names[best], int(same[best]), int(shared[best]), float(share[best])))
+    found = pd.DataFrame(rows, columns=["ticker", "listed_as", "same", "shared", "share"])
+    return found.assign(twice=found.share >= SHARED)
 
 
 def agree(yahoo, alpaca):

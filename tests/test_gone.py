@@ -45,10 +45,18 @@ class Gone(unittest.TestCase):
         self.assertEqual((found.date.min(), found.date.max()), (self.days[0], self.days[-1]))
         self.assertTrue(gone.tidy([], [], "X.gone", self.days[-1]).empty)
 
+    def test_a_stopped_stock_does_not_look_calm(self):
+        rows = bars(self.days, np.full(40, 2.))
+        for row in rows[25:]:
+            row["v"] = 0
+        self.assertEqual(len(gone.tidy(rows, rows, "X.gone", "2025-01-01")), 25)
+
     def test_a_renamed_company_is_not_counted_twice(self):
-        price = np.linspace(1, 3, 40).round(2)
-        removed = pd.concat([yahoo(self.days, price, "OLD.gone"), yahoo(self.days, price[::-1], "DEAD.gone", 90000.)])
-        self.assertEqual(gone.already_there(removed, yahoo(self.days, price, "NEW", 1010.)), ["OLD.gone"])
+        price, other = (np.exp(np.random.default_rng(seed).normal(0, .06, 40).cumsum()) for seed in (1, 2))
+        removed = pd.concat([yahoo(self.days, price, "OLD.gone"), yahoo(self.days, other, "DEAD.gone")])
+        # The same company under a new symbol, with every price changed by a later split.
+        found = gone.already_there(removed, yahoo(self.days, price * 20, "NEW")).set_index("ticker")
+        self.assertEqual((found.twice.to_dict(), found.listed_as["OLD.gone"]), ({"OLD.gone": True, "DEAD.gone": False}, "NEW"))
 
     def test_the_old_data_is_only_read(self):
         with tempfile.TemporaryDirectory() as temp:
