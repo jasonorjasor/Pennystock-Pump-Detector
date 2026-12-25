@@ -447,3 +447,7 @@ Register the ordinary-day and volatility comparisons on day one, and run the col
 
 **What if the live test fails?**
 It gets reported. The rule was written down first so that either answer means something.
+
+### 38. Shorten long lists without hiding a warning
+
+**Choice.** A stock can have nine signs. The three strongest stay large and the rest become one compact line each, always visible, with their own record. A "show more" button would have been shorter, but it would hide warnings from anyone who does not press it.

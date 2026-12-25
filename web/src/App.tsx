@@ -191,9 +191,26 @@ export function App() {
               not been trained on those days. It is still being tested on new days, so this may change.
             </p>
             <p>
-              <strong>SEC filings</strong> are checked for two papers that often came before sharp falls: a
-              plan to put more shares up for sale, and a notice that a financial report will be late. Four
-              other kinds were tested and did not help.
+              <strong>Its SEC filings</strong> are checked for two papers that often came before sharp falls:
+              a plan to put more shares up for sale, and a notice that a financial report will be late.
+            </p>
+            <p>
+              <strong>Its past year</strong> is checked for three things: it lost 90% or more, it first traded
+              less than a year ago, or it already doubled within days once.
+            </p>
+            <p>
+              <strong>Its latest report</strong> is checked for under six months of cash, and for at least 1.5
+              times as many shares as a year before. Either one alone is named but does not raise the rating,
+              because it made little difference. These numbers can be several months old.
+            </p>
+            <p>
+              <strong>What we left out.</strong> Every sign from its filings, past and reports had to pass a
+              test whose rules were set before looking at the results. Ten others did not pass, such as owing
+              more than the company owns.
+            </p>
+            <p>
+              <strong>Whether trading is stopped</strong> is read from the exchange once a day, so a stop that
+              began after that is missing.
             </p>
             <p>
               <strong>It can't tell you</strong> whether a stock is being manipulated, why it moved, or what

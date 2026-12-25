@@ -245,6 +245,26 @@ test("the questions can be copied, and a refusal is not called a success", async
   expect(write.mock.calls[1]?.[0]).toContain("Are you selling while I'm buying?");
 });
 
+test("a long list of signs shrinks after the third, and hides none", async () => {
+  const signs = [6, 5, 4, 3, 2].map((n) => ({ text: `Sign ${n}`, fell: n / 10, usual: 0.2056 }));
+  const many = { ...ratings.stocks.CALM, level: "High risk", signs };
+  answer({
+    "data/ratings.json": { ...ratings, stocks: { MANY: many, FOUR: { ...many, signs: signs.slice(1) } } },
+  });
+  await search("MANY");
+  const also = (await screen.findByRole("heading", { name: /^Also, with how often/ })).parentElement;
+  expect(
+    within(also as HTMLElement)
+      .getAllByRole("listitem")
+      .map((item) => item.textContent),
+  ).toEqual(["Sign 330 of 100, against 21", "Sign 220 of 100, against 21"]);
+  for (const n of [6, 5, 4]) screen.getByRole("heading", { name: `Sign ${n}` });
+  await userEvent.clear(screen.getByLabelText("Check another"));
+  await userEvent.type(screen.getByLabelText("Check another"), "FOUR{Enter}");
+  await screen.findByRole("heading", { name: "Sign 2" });
+  expect(screen.queryByRole("heading", { name: /^Also/ })).toBeNull();
+});
+
 test("a filing is counted, dated, explained once and linked", async () => {
   await search("FILER");
   await screen.findByText(/That counts only stocks that also had a warning in their past or filings/);

@@ -52,6 +52,7 @@ const barriers = async (page: Page) => {
 const SCREENS = {
   "the front page": ["/", "You are not early."],
   "a risky stock": ["/?stock=DEMOA", /of 100 stocks like DEMOA soon fell sharply/],
+  "a stock with many signs": ["/?stock=DEMOC", /of 100 stocks like DEMOC soon fell sharply/],
   "a quiet stock": ["/?stock=DEMOB", "Nothing stands out about DEMOB."],
   "a stock with report signs": ["/?stock=DEMOF", /of 100 stocks like DEMOF soon fell sharply/],
   "a stopped stock": ["/?stock=DEMOG", "Trading in DEMOG is stopped."],

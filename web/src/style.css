@@ -556,28 +556,46 @@ label {
   line-height: 1;
 }
 
-.signs li {
+.signs > ul > li {
   display: grid;
   grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
   gap: 0.2rem 2rem;
 }
 
-.signs li + li {
+.signs > ul > li + li {
   margin-top: 2rem;
 }
 
-.signs h3 {
+.signs > ul h3 {
   font-size: clamp(1.4rem, 2.1vw, 1.95rem);
   line-height: 1.12;
   letter-spacing: -0.03em;
 }
 
-.signs b {
+.signs > ul b {
   display: block;
   margin-bottom: 0.15rem;
   font-size: clamp(1.4rem, 2.1vw, 1.95rem);
   line-height: 1.12;
   letter-spacing: -0.03em;
+}
+
+.also {
+  grid-column: 2;
+  margin-top: 1.4rem;
+}
+
+.also h3 {
+  margin-bottom: 0.4rem;
+  font-size: 1.1rem;
+}
+
+.also li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 1.5rem;
+  padding-block: 0.45rem;
+  border-top: 2px solid;
 }
 
 .more {
@@ -691,7 +709,7 @@ details {
     min-width: 0;
   }
 
-  .signs b {
+  .signs > ul b {
     display: inline;
     font-size: inherit;
     letter-spacing: inherit;
@@ -707,7 +725,15 @@ details {
   }
 
   .signs,
-  .signs li {
+  .signs > ul > li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .also {
+    grid-column: auto;
+  }
+
+  .also li {
     grid-template-columns: minmax(0, 1fr);
   }
 

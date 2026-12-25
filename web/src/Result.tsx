@@ -12,13 +12,19 @@ import {
 } from "./data";
 import { Line, type Note } from "./Line";
 
+const BIG = 3;
+
+/** Signs come strongest first. A long list shrinks after the third, but no warning is ever hidden. */
 function Signs({ title, signs, rated }: { title: string; signs: Sign[]; rated: boolean }) {
   if (!signs.length) return null;
+  // One sign more is not worth a second list.
+  const big = signs.length > BIG + 1 ? signs.slice(0, BIG) : signs;
+  const small = signs.slice(big.length);
   return (
     <div className="signs">
       <h2>{title}</h2>
       <ul>
-        {signs.map((sign) => (
+        {big.map((sign) => (
           <li key={sign.text}>
             <h3>{sign.text}</h3>
             {rated && (
@@ -32,6 +38,23 @@ function Signs({ title, signs, rated }: { title: string; signs: Sign[]; rated: b
           </li>
         ))}
       </ul>
+      {small.length > 0 && (
+        <div className="also">
+          <h3>{rated ? "Also, with how often stocks fell sharply after" : "Also"}</h3>
+          <ul>
+            {small.map((sign) => (
+              <li key={sign.text}>
+                <span>{sign.text}</span>
+                {rated && (
+                  <span>
+                    <b>{outOf100(sign.fell)} of 100</b>, against {outOf100(sign.usual)}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }
