@@ -26,6 +26,9 @@ CREATE INDEX IF NOT EXISTS coverage_lookup ON coverage (source, ticker, status);
 CREATE TABLE IF NOT EXISTS reddit (
     ticker TEXT NOT NULL, observed_at TEXT NOT NULL, mentions INTEGER NOT NULL,
     mentions_prior INTEGER NOT NULL, upvotes INTEGER NOT NULL, PRIMARY KEY (ticker, observed_at)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS subreddit (
+    name TEXT NOT NULL, ticker TEXT NOT NULL, observed_at TEXT NOT NULL, mentions INTEGER NOT NULL,
+    mentions_prior INTEGER NOT NULL, upvotes INTEGER NOT NULL, PRIMARY KEY (name, ticker, observed_at)) WITHOUT ROWID;
 """
 
 
@@ -74,6 +77,11 @@ class Store:
         with self.db:
             self.db.executemany("INSERT OR REPLACE INTO reddit VALUES (?,?,?,?,?)",
                                 [(r["ticker"], observed_at, r["mentions"], r["mentions_prior"], r["upvotes"]) for r in rows])
+
+    def save_subreddit(self, name, rows, observed_at):
+        with self.db:
+            self.db.executemany("INSERT OR REPLACE INTO subreddit VALUES (?,?,?,?,?,?)",
+                                [(name, r["ticker"], observed_at, r["mentions"], r["mentions_prior"], r["upvotes"]) for r in rows])
 
     def covered(self, source, ticker):
         """Completed windows merged into disjoint [start, end] spans."""

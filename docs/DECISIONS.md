@@ -445,6 +445,18 @@ On December 24, 2026 this gave 69 of 758 rated stocks their first sign and raise
 
 **Weak spot.** A new wording stops the daily update until it is added to the list, and the page keeps its last ratings meanwhile. A test covers every sentence the check can write, and the daily briefing says what happened. The page is only as fresh as that computer's last run. Ratings more than five days old carry a warning.
 
+### 41. Buy no Reddit history, and save r/pennystocks for free
+
+**Choice.** The daily run saves ApeWisdom's counts for r/pennystocks beside its counts for all of Reddit. No Reddit history was bought.
+
+**Why.** Reddit's own data needs its approval. A paid source, AltIndex, sells daily Reddit counts back to 2021, so a test was written and committed first, and then five randomly picked stocks were tried for under a cent. One was not found. One had no counts for the summer of 2025, and one had only zeros. One had no counts before May 2026. The fifth had mostly zeros and ones. Nine days were missing from both of the longer histories. It names r/wallstreetbets, r/stocks and r/investing as sources, but not r/pennystocks. Buying the other 95 would not have given a fair answer, so the test was stopped before any count was compared with a price.
+
+**When people post.** `lab talk` compares the exact times of the saved Bluesky posts with one-day jumps of 20% or more. Across 39 jumps on 23 stocks, someone had posted in the evening or night before 18% of them, and in the evening or night after 54% of them. Counting the session and night before against the night and session after, 0.67 more accounts posted afterwards for each jump (95% interval 0.18 to 1.25). So a first post about a jumping stock often shows up when the jump is already over.
+
+That comparison leaves out posts made on the jump day itself, because daily prices cannot say whether those came before or after the move. Early-morning posts were split out after a first look showed they were mixed in with the night before. If they are all counted as before the jump, the difference is 0.36 and could be zero (-0.11 to 0.90). This describes Bluesky, on 23 stocks, and is not a warning sign.
+
+**Weak spot.** ApeWisdom gives a count for the last 24 hours, not the time of each post, so Reddit can be compared with prices by day only. Most penny stocks get no mention there on a given day. A real test needs months of these counts.
+
 ## Hard questions
 
 **Does it still look for pumps?**

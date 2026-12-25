@@ -159,6 +159,19 @@ class CollectTests(StoreCase):
             raise SourceError("HTTP 503")
         self.assertEqual(collect_reddit(self.store, fail)["error"], "HTTP 503")
 
+    def test_penny_stock_subreddit_is_saved_apart_and_cannot_lose_the_rest(self):
+        row = {"ticker": "ABCD", "mentions": 3, "mentions_prior": 1, "upvotes": 4}
+        def fetch(group="all-stocks"):
+            return [row, row | {"ticker": "EFGH"}] if group == "all-stocks" else [row]
+        def half(group="all-stocks"):
+            if group != "all-stocks":
+                raise SourceError("HTTP 503")
+            return [row]
+        self.assertEqual(collect_reddit(self.store, fetch), {"tickers": 2, "error": None, "pennystocks": 1})
+        self.assertEqual(self.store.rows("SELECT name, ticker, mentions FROM subreddit"), [{"name": "pennystocks", "ticker": "ABCD", "mentions": 3}])
+        found = collect_reddit(self.store, half)
+        self.assertEqual((found["tickers"], found["error"], found["pennystocks"]), (1, None, "failed (HTTP 503)"))
+
 
 HALT = """<rss xmlns:ndaq="http://www.nasdaqtrader.com/"><channel><item><ndaq:HaltDate>{day}</ndaq:HaltDate>
 <ndaq:HaltTime>09:41:07   .123</ndaq:HaltTime><ndaq:IssueSymbol>{ticker}</ndaq:IssueSymbol><ndaq:Mkt>Q</ndaq:Mkt>

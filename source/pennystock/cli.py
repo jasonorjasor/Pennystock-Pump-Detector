@@ -68,7 +68,7 @@ def _count_reddit():
     try:
         with open_store(tracker.DB_PATH) as store:
             found = collect_reddit(store)
-        return f"failed ({found['error']})" if found["error"] else found["tickers"]
+        return f"failed ({found['error']})" if found["error"] else {"stocks": found["tickers"], "pennystocks": found["pennystocks"]}
     except Exception as exc:
         return f"failed ({type(exc).__name__}: {exc})"
 

@@ -215,7 +215,7 @@ Measures whether people talk about these stocks before an alert or only after it
 .\.venv\Scripts\python.exe observatory.py social build
 ```
 
-`collect` fetches Bluesky cashtag posts for every scanned ticker and Reddit mention counts from ApeWisdom. It needs no API keys, fills gaps in its own history, and records failed windows as missing rather than as zero. `halts` adds Nasdaq trading halts, at the feed's limit of one request a minute. `build` writes a self-contained results page to `runs/site/index.html`.
+`collect` fetches Bluesky cashtag posts for every scanned ticker and Reddit mention counts from ApeWisdom, with r/pennystocks also saved on its own. It needs no API keys, fills gaps in its own history, and records failed windows as missing rather than as zero. `halts` adds Nasdaq trading halts, at the feed's limit of one request a minute. `build` writes a self-contained results page to `runs/site/index.html`.
 
 - Attention is distinct accounts per session, scored against the ticker's own last 20 sessions with a Gamma-Poisson model, which holds up when most days are zero.
 - Posts made after the close count toward the next session.

@@ -147,8 +147,8 @@ class OnlineTests(unittest.TestCase):
         with patch.object(tracker, "DB_PATH", self.root / "tracker.db"):
             self.assertEqual(cli._count_reddit(), "off")
             (self.root / "tracker.db").touch()
-            with patch("pennystock.tracker.collect.collect_reddit", side_effect=[{"tickers": 700, "error": None}, {"tickers": 0, "error": "down"}, OSError("x")]):
-                self.assertEqual([cli._count_reddit() for _ in range(3)], [700, "failed (down)", "failed (OSError: x)"])
+            with patch("pennystock.tracker.collect.collect_reddit", side_effect=[{"tickers": 700, "error": None, "pennystocks": 100}, {"tickers": 0, "error": "down"}, OSError("x")]):
+                self.assertEqual([cli._count_reddit() for _ in range(3)], [{"stocks": 700, "pennystocks": 100}, "failed (down)", "failed (OSError: x)"])
 
 
 if __name__ == "__main__":
