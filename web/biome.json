@@ -1,6 +1,6 @@
 {
   "files": {
-    "includes": ["**", "!dist", "!package-lock.json"]
+    "includes": ["**", "!dist", "!test-results", "!package-lock.json"]
   },
   "formatter": {
     "indentStyle": "space",
