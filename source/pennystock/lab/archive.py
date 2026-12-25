@@ -30,7 +30,7 @@ import pandas as pd
 from ..calendar import calendar
 from ..storage import save_json
 from ..tracker.signals import assign_sessions, surprise
-from . import MARKET_DIR, events, past
+from . import MARKET_DIR, events, model, past
 
 FIRST, LAST = "2022-07-01", "2024-12-13"
 JUMP, APART, AROUND, BASE = .2, 20, 10, 20
@@ -128,6 +128,33 @@ def judge(days):
     return result | {"useful": all(result["passed"].values())}
 
 
+def stricter(days, groups=40):
+    """Added after the first result, to try to break it: the same comparison against a price model's estimate.
+
+    The model is the lab's own, and each half-year is estimated by a model that never saw it. `rose` is a gain of
+    20% or more after ten sessions, because a sign of big moves both ways is not a warning.
+    """
+    from ..check import steps
+    half = days.session.dt.year * 2 + (days.session.dt.month > 6)
+    x, estimate = model.inputs(days), np.zeros(len(days))
+    for each in half.unique():
+        unseen = half.eq(each).to_numpy()
+        fitted = model.models()["boosted"].fit(x[~unseen], days.reversal[~unseen].astype(int))
+        estimate[unseen] = fitted.predict_proba(x[unseen])[:, 1]
+    days = days.assign(estimate=estimate, rose=days.r10.ge(JUMP), calm=np.logical_and.reduce([reached == 0 for reached in steps(days).values()]))
+    famous = days[days.loud].ticker.value_counts().index[:12]
+    parts = {"all": days, "calm_price": days[days.calm], "without_12_most_named": days[~days.ticker.isin(famous)]}
+    result = {}
+    for name, part in parts.items():
+        cell = half[part.index].astype(str) + "|" + part.groupby(half[part.index]).estimate.rank(pct=True).mul(groups).clip(upper=groups - .01).astype(int).astype(str)
+        alike = part[~part.loud].groupby(cell[~part.loud])[["reversal", "rose"]].mean().reindex(cell[part.loud])
+        loud = part[part.loud]
+        result[name] = {"loud_days": len(loud), "stocks": int(loud.ticker.nunique())} | {
+            what: {"loud": float(loud[what].mean()), "similar": float(alike[what].mean()),
+                   "extra": _interval(loud[what].to_numpy(float) - alike[what].to_numpy(float), loud.ticker)} for what in ("reversal", "rose")}
+    return result
+
+
 def prepare(path, folder=MARKET_DIR):
     long = past.history(folder)
     days, wide = events.panel(long[long.date < "2025-01-20"])
@@ -150,6 +177,6 @@ def evaluate(path, folder=MARKET_DIR):
     days, counts, mentions, hours, words = prepare(path, folder)
     result = {"first": str(days.session.min().date()), "last": str(days.session.max().date()), "days": len(days), "stocks": int(days.ticker.nunique()),
               "mentions": len(mentions), "stocks_named": int(mentions.ticker.nunique()), "words_left_out": words, "days_named": float(days.talk.gt(0).mean()),
-              "timeline": timeline(first_jumps(days, counts.index), counts, mentions, hours), "loud": judge(days)}
+              "timeline": timeline(first_jumps(days, counts.index), counts, mentions, hours), "loud": judge(days), "stricter": stricter(days)}
     save_json(Path(folder) / "archive.json", result)
     return result

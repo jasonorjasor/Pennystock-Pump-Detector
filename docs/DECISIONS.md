@@ -457,6 +457,20 @@ That comparison leaves out posts made on the jump day itself, because daily pric
 
 **Weak spot.** ApeWisdom gives a count for the last 24 hours, not the time of each post, so Reddit can be compared with prices by day only. Most penny stocks get no mention there on a given day. A real test needs months of these counts.
 
+### 42. Backtest Reddit talk on old data, and add no Reddit sign
+
+**Choice.** Reddit talk stays off the rating. The finding about timing can be told, as history.
+
+**Data.** A public table of stock mentions in six finance subreddits, with exact times and no post text ("Antikythera data release v1" by Kevin Quiring, CC BY 4.0, doi.org/10.5281/zenodo.22262036). It was built from an unofficial Reddit archive and does not include r/pennystocks. Matched with daily prices from July 2022 to December 2024, it covers 996 penny stocks. The rules were committed before any mention was compared with a price.
+
+**When people talk.** There were 831 jumps of 20% or more in a day. For 41% of them, nobody named the stock in the ten sessions before or after. In the ten sessions before a jump, about 9% of the stocks were named on a given day. On the jump day it was 22%, and the day after 24%. So most of the talk starts with the jump, not before it.
+
+**What follows.** After a day with unusually many people talking, 22% of stocks fell sharply, against 13% on other days and 16% after similar moves. That passed the rule written beforehand. A stricter comparison was then added. Against days with a similar estimate from a price model, the difference shrinks to 3.4 points (95% interval 0.8 to 6.3), and rises of 20% or more were also 3.7 points more common. On days when the price looked calm, talk added nothing: 0.3 points (-1.9 to 2.8).
+
+**Why no sign.** Loud talk marks a stock that is about to move a lot, up or down, and the price already shows most of that. The other signs on the page had to add something on calm days, and this one does not.
+
+**Weak spot.** Companies delisted before 2026 are missing, and those are often the worst cases. Large subreddits are not r/pennystocks. The stricter comparison was chosen after seeing the first result.
+
 ## Hard questions
 
 **Does it still look for pumps?**
