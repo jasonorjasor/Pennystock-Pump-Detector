@@ -9,8 +9,6 @@ WINDOW = timedelta(days=30)
 OVERLAP = timedelta(hours=6)
 WORKERS = 4
 
-PENNY = "pennystocks"  # r/pennystocks, as ApeWisdom names it.
-
 
 def gaps(spans, start, end):
     """Parts of [start, end) that no completed window covers."""
@@ -59,21 +57,9 @@ def collect_bluesky(store, tickers, start, end=None, fetch_posts=bluesky_posts, 
 
 
 def collect_reddit(store, fetch_mentions=reddit_mentions):
-    """Save today's counts for all of Reddit, and for the penny stock subreddit on its own.
-
-    A failure on the second leaves the first saved: `error` is only about the first.
-    """
-    stamp, found = iso(datetime.now(timezone.utc)), {"tickers": 0, "error": None, PENNY: 0}
     try:
         rows = fetch_mentions()
-        store.save_reddit(rows, stamp)
-        found["tickers"] = len(rows)
     except (SourceError, KeyError, ValueError, TypeError) as exc:
-        return found | {"error": str(exc)[:200]}
-    try:
-        rows = fetch_mentions(group=PENNY)
-        store.save_subreddit(PENNY, rows, stamp)
-        found[PENNY] = len(rows)
-    except (SourceError, KeyError, ValueError, TypeError) as exc:
-        found[PENNY] = f"failed ({str(exc)[:200]})"
-    return found
+        return {"tickers": 0, "error": str(exc)[:200]}
+    store.save_reddit(rows, iso(datetime.now(timezone.utc)))
+    return {"tickers": len(rows), "error": None}

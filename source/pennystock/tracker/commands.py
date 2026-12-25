@@ -47,6 +47,7 @@ def build(workspace=DEFAULT_WORKSPACE, db=DB_PATH, out=SITE_PATH, market=MARKET_
 def add_parser(sub):
     parser = sub.add_parser("social", help="Collect and score social attention")
     commands = parser.add_subparsers(dest="social_command", required=True)
+    commands.add_parser("reddit", help="Save daily ApeWisdom feeds and export them for Claude")
     c = commands.add_parser("collect", help="Fetch new posts and fill any gaps in history")
     c.add_argument("--tickers", nargs="+", help="Defaults to every ticker the study has scanned")
     c.add_argument("--since", default=DEFAULT_SINCE, help="YYYY-MM-DD; history already collected is not fetched again")
@@ -62,4 +63,7 @@ def add_parser(sub):
 
 
 def run(social_command, **args):
+    if social_command == "reddit":
+        from .ape import run_daily
+        return run_daily()
     return {"collect": collect, "halts": halts, "build": build}[social_command](**args)

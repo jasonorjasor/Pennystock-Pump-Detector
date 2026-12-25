@@ -445,9 +445,9 @@ On December 24, 2026 this gave 69 of 758 rated stocks their first sign and raise
 
 **Weak spot.** A new wording stops the daily update until it is added to the list, and the page keeps its last ratings meanwhile. A test covers every sentence the check can write, and the daily briefing says what happened. The page is only as fresh as that computer's last run. Ratings more than five days old carry a warning.
 
-### 41. Buy no Reddit history, and save r/pennystocks for free
+### 41. Buy no Reddit history, and save five feeds a day for free
 
-**Choice.** The daily run saves ApeWisdom's counts for r/pennystocks beside its counts for all of Reddit. No Reddit history was bought.
+**Choice.** Once a day a separate task saves ApeWisdom's counts for r/pennystocks, r/shortsqueeze, r/wallstreetbets, r/Daytrading and all of Reddit. No Reddit history was bought.
 
 **Why.** Reddit's own data needs its approval. A paid source, AltIndex, sells daily Reddit counts back to 2021, so a test was written and committed first, and then five randomly picked stocks were tried for under a cent. One was not found. One had no counts for the summer of 2025, and one had only zeros. One had no counts before May 2026. The fifth had mostly zeros and ones. Nine days were missing from both of the longer histories. It names r/wallstreetbets, r/stocks and r/investing as sources, but not r/pennystocks. Buying the other 95 would not have given a fair answer, so the test was stopped before any count was compared with a price.
 

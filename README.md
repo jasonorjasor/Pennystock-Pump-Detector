@@ -215,7 +215,11 @@ Measures whether people talk about these stocks before an alert or only after it
 .\.venv\Scripts\python.exe observatory.py social build
 ```
 
-`collect` fetches Bluesky cashtag posts for every scanned ticker and Reddit mention counts from ApeWisdom, with r/pennystocks also saved on its own. It needs no API keys, fills gaps in its own history, and records failed windows as missing rather than as zero. `halts` adds Nasdaq trading halts, at the feed's limit of one request a minute. `build` writes a self-contained results page to `runs/site/index.html`.
+`collect` fetches Bluesky cashtag posts for every scanned ticker and Reddit mention counts from ApeWisdom. It needs no API keys, fills gaps in Bluesky history, and records failed windows as missing rather than as zero. `halts` adds Nasdaq trading halts, at the feed's limit of one request a minute. `build` writes a self-contained results page to `runs/site/index.html`.
+
+For daily Reddit counts across five feeds, run `python observatory.py social reddit`. On Windows, run `.\scripts\schedule_reddit.ps1` once to register a separate 3:30 PM local task (including weekends). It runs while signed in and can start late if the computer was asleep. A missed 24-hour window cannot be reconstructed. Successful feeds are saved once per Tijuana date in `runs/social/apewisdom.db`. Reruns retry missing feeds and rebuild the exports. This history is separate from the combined feed in the market workflow.
+
+See `exports/reddit_daily/Claude.txt` for the data dictionary and `status.json` in that folder for coverage. The export includes the latest feeds, a 30-day extract of the stocks on the stock check page and dated history. The experimental attention score needs the 20 days before to have been saved. A symbol that a saved feed does not list had no mentions that day.
 
 - Attention is distinct accounts per session, scored against the ticker's own last 20 sessions with a Gamma-Poisson model, which holds up when most days are zero.
 - Posts made after the close count toward the next session.

@@ -8,7 +8,7 @@ from urllib.request import Request, urlopen
 
 USER_AGENT = "microcap-observatory/3.0 (research client)"
 BLUESKY = "https://api.bsky.app/xrpc/app.bsky.feed.searchPosts"
-APEWISDOM = "https://apewisdom.io/api/v1.0/filter/{group}/page/{page}"
+APEWISDOM = "https://apewisdom.io/api/v1.0/filter/all-stocks/page/{page}"
 
 
 class SourceError(RuntimeError):
@@ -92,11 +92,11 @@ def bluesky_posts(ticker, start, end, fetch=get_json, max_pages=40):
     raise SourceError(f"More than {max_pages} pages for ${ticker}; use a shorter window")
 
 
-def reddit_mentions(fetch=get_json, group="all-stocks"):
-    """Reddit mention counts for the last 24 hours, as published by ApeWisdom. `group` is all of Reddit it reads, or one subreddit."""
+def reddit_mentions(fetch=get_json):
+    """Reddit mention counts for the last 24 hours, as published by ApeWisdom."""
     rows, page, pages = {}, 1, 1
     while page <= pages:
-        data = fetch(APEWISDOM.format(group=group, page=page))
+        data = fetch(APEWISDOM.format(page=page))
         pages = min(int(data.get("pages", 1)), 30)
         for raw in data.get("results", []):
             rows[raw["ticker"]] = {"ticker": raw["ticker"], "mentions": int(raw["mentions"] or 0),
