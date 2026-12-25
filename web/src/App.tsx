@@ -16,6 +16,7 @@ import { Heard } from "./Heard";
 import { Line } from "./Line";
 import { Result } from "./Result";
 import { SendBack } from "./SendBack";
+import { Talk } from "./Talk";
 
 const TITLE = "You are not early: check a penny stock before you buy";
 const fromAddress = () => clean(new URLSearchParams(window.location.search).get("stock") ?? "");
@@ -186,6 +187,7 @@ export function App() {
           </p>
         </Line>
       )}
+      {!asked && <Talk />}
       {!asked && ratings && trades && trades.trades.length > 0 && (
         <Game
           trades={trades}
@@ -212,8 +214,9 @@ export function App() {
               <strong>The big line</strong> takes {ratings.doubling.stocks} stocks, lines them up on the first
               day each had doubled, and shows the middle one on every day around it. Lining them up that way
               is what makes the peak so sharp. The fall after it is the finding: ten trading days later,{" "}
-              {outOf100(ratings.doubling.lower)} of 100 were lower. That people hear about a stock at the top
-              is our view, not something we measured.
+              {outOf100(ratings.doubling.lower)} of 100 were lower. That you hear about a stock at the top is
+              our view. The closest we measured is that Reddit named these stocks far more often once they had
+              jumped.
             </p>
             <p>
               <strong>The counts</strong> come from {ratings.past.days.toLocaleString("en-US")} past days on{" "}
@@ -237,8 +240,9 @@ export function App() {
             <p>
               <strong>What we left out.</strong> Every sign from its filings, past and reports had to pass a
               test whose rules were set before looking at the results. Ten others did not pass, such as owing
-              more than the company owns. There is no social media score either: on the few busy days we could
-              test, more people posting about a stock did not clearly mean a worse fall.
+              more than the company owns. There is no social media score either. After unusually busy days on
+              Reddit, sharp falls were a little more common, but so were big rises. When the price still
+              looked calm, the talk told us nothing extra.
             </p>
             <p>
               <strong>Whether trading is stopped</strong> is read from the exchange once a day, so a stop that

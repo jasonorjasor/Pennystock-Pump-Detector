@@ -467,6 +467,10 @@ That comparison leaves out posts made on the jump day itself, because daily pric
 
 **What follows.** After a day with unusually many people talking, 22% of stocks fell sharply, against 13% on other days and 16% after similar moves. That passed the rule written beforehand. A stricter comparison was then added. Against days with a similar estimate from a price model, the difference shrinks to 3.4 points (95% interval 0.7 to 6.3), and rises of 20% or more were also 3.7 points more common. On days when the price looked calm, talk added nothing: 0.3 points (-1.9 to 2.8).
 
+**After a busy day, by the day and the hour.** These numbers were looked at after the test and only describe. For 586 first busy days, the middle stock was 0.5% lower the next day and 2.9% lower after ten sessions, against 0.9% lower on ordinary days. In that time 13% fell by 20% or more and 12% rose by as much. For 267 of them in 2024, hourly prices were matched to the moment a third account named the stock. Four hours later the middle change was zero. There was no quick crash.
+
+**On the page.** The front page gives the timing in one short paragraph, with its source and what it leaves out.
+
 **Why no sign.** Loud talk marks a stock that is about to move a lot, up or down, and the price already shows most of that. The other signs on the page had to add something on calm days, and this one does not.
 
 **Weak spot.** Companies delisted before 2026 are missing, and those are often the worst cases. Large subreddits are not r/pennystocks. The stricter comparison was chosen after seeing the first result.

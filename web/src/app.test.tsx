@@ -182,10 +182,17 @@ test("the first screen shows what followed a doubling, and makes way for a stock
   );
   expect(notes).toEqual(["you hear about it here", "two weeks later, down 25%", "nobody texts you here"]);
   screen.getByText(/ten trading days later, 75 of 100 were lower/);
+  // The Reddit numbers belong to the front page, with their limits and their source.
+  screen.getByRole("heading", { name: "Reddit mostly shows up with the jump." });
+  screen.getByText(/r\/pennystocks is not included/);
+  expect(screen.getByRole("link", { name: "Kevin Quiring" }).getAttribute("href")).toContain(
+    "zenodo.22262036",
+  );
   await userEvent.click(screen.getByRole("button", { name: "PUMP" }));
   await screen.findByText(/68 of 100 stocks like PUMP/);
   expect(screen.queryByText(/usual path of 222/)).toBeNull();
   expect(screen.queryByText("Your trades")).toBeNull();
+  expect(screen.queryByText(/831 times/)).toBeNull();
   expect(screen.getByRole("link", { name: "You are not early" }).getAttribute("href")).toBe("./");
 });
 
