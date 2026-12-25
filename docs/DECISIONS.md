@@ -465,7 +465,7 @@ That comparison leaves out posts made on the jump day itself, because daily pric
 
 **When people talk.** There were 831 jumps of 20% or more in a day. For 41% of them, nobody named the stock in the ten sessions before or after. In the ten sessions before a jump, about 9% of the stocks were named on a given day. On the jump day it was 22%, and the day after 24%. So most of the talk starts with the jump, not before it.
 
-**What follows.** After a day with unusually many people talking, 22% of stocks fell sharply, against 13% on other days and 16% after similar moves. That passed the rule written beforehand. A stricter comparison was then added. Against days with a similar estimate from a price model, the difference shrinks to 3.4 points (95% interval 0.8 to 6.3), and rises of 20% or more were also 3.7 points more common. On days when the price looked calm, talk added nothing: 0.3 points (-1.9 to 2.8).
+**What follows.** After a day with unusually many people talking, 22% of stocks fell sharply, against 13% on other days and 16% after similar moves. That passed the rule written beforehand. A stricter comparison was then added. Against days with a similar estimate from a price model, the difference shrinks to 3.4 points (95% interval 0.7 to 6.3), and rises of 20% or more were also 3.7 points more common. On days when the price looked calm, talk added nothing: 0.3 points (-1.9 to 2.8).
 
 **Why no sign.** Loud talk marks a stock that is about to move a lot, up or down, and the price already shows most of that. The other signs on the page had to add something on calm days, and this one does not.
 
