@@ -500,6 +500,18 @@ That comparison leaves out posts made on the jump day itself, because daily pric
 
 **Weak spot.** The last ten sessions before trading stopped have no outcome, and these are often the worst. Depending on how they went, the overall rate is between 19.9% and 20.1%. 59 companies had no usable symbol. Prices after a stock leaves the exchange are not included.
 
+### 44. Make the video feel like the trap
+
+**Choice.** A 51-second video that starts as a loud ad for a hot stock. A road sign stops it just before "Buy", and a pen-drawn person then walks the real line of 222 stocks that doubled. The README opens with a short silent loop of that walk.
+
+**Why.** People tune out warnings about scams. Seeing the offer first, and then where you were standing when you heard it, makes the same point as the game on the page. A tour of the features would not.
+
+**How it is made.** Code in `video/` draws every frame and makes every sound, so nothing needs a license. The line and the counts are read from the same file as the demo page. The screens are captures of that page.
+
+**What is made up.** The stock, the five trades and the people in the chat. The video labels the stock and the trades. The trades were picked to show four losses and one win. The count that follows, 83 of 100 runs, is from real stocks.
+
+**Weak spot.** Nobody outside the project has watched it yet. The page's screens have to be captured again when the page changes. Finished frames and sound were checked by measuring them, not by ear.
+
 ## Hard questions
 
 **Does it still look for pumps?**

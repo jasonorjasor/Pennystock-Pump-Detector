@@ -2,7 +2,9 @@
 
 Warns people about penny-stock traps before they buy. Type in a ticker and see what looks risky, how often similar stocks fell sharply, and what to ask yourself first. It is not a tool for making money.
 
-![The first screen, black on yellow like a road sign. It says: You are not early. A thick line shows the usual path of 222 penny stocks that doubled in six days, with handwritten notes: nobody texts you here, before the rise; you hear about it here, at the top; and two weeks later, down 25%](docs/stock-check.jpg)
+![A pen-drawn person walks along a thick black line, the usual path of 222 penny stocks that doubled in six days. Nobody texts them while it is flat or as it climbs. At the top their phone buzzes and they buy for $500. Two weeks later they have slid down to $374. 75 of 100 were lower](docs/video-loop.webp)
+
+**[Watch the 51-second video](https://youtu.be/NADfKf5Ycu8)** (with sound), or **[check a stock yourself](https://jasonorjasor.github.io/Pennystock-Pump-Detector/)**.
 
 | Part | Built with |
 |---|---|
@@ -13,6 +15,8 @@ Warns people about penny-stock traps before they buy. Type in a ticker and see w
 Scores describe unusual activity. They are not fraud probabilities or trading recommendations. [Decisions](docs/DECISIONS.md) explains why each part works this way, and where it is weak.
 
 ## Check a stock before you buy it
+
+![The first screen, black on yellow like a road sign. It says: You are not early. A thick line shows the usual path of 222 penny stocks that doubled in six days, with handwritten notes: nobody texts you here, before the rise; you hear about it here, at the top; and two weeks later, down 25%](docs/stock-check.jpg)
 
 The page needs [Node 24](https://nodejs.org) once, to build it. The demo uses made-up companies and downloads nothing.
 
