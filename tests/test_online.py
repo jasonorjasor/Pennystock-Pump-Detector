@@ -1,5 +1,6 @@
 """Nothing with a price in it may be published, and nothing at all until it is switched on."""
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -49,6 +50,7 @@ class OnlineTests(unittest.TestCase):
                 online.export(self.root / "never", **self.places)
         self.assertFalse((self.root / "never").exists())
 
+    @unittest.skipUnless(shutil.which("git"), "publishing needs git, which the Docker image leaves out")
     def test_the_branch_holds_only_the_newest_page(self):
         target = self.root / "remote.git"
         subprocess.run(["git", "init", "-q", "--bare", str(target)], check=True)
