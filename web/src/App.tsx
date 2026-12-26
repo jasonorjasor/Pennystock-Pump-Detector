@@ -225,12 +225,19 @@ export function App() {
               not been trained on those days. It is still being tested on new days, so this may change.
             </p>
             <p>
+              <strong>Stocks from $5 to $20</strong> have their own model and counts, from{" "}
+              {ratings.dear.days.toLocaleString("en-US")} past days on{" "}
+              {ratings.dear.stocks.toLocaleString("en-US")} stocks. Sharp falls are less than half as common
+              there. Only the price signs and two signs from the past year passed the same test, so their SEC
+              filings and reports are not used.
+            </p>
+            <p>
               <strong>Its SEC filings</strong> are checked for two papers that often came before sharp falls:
               a plan to put more shares up for sale, and a notice that a financial report will be late.
             </p>
             <p>
-              <strong>Its past year</strong> is checked for three things: it lost 90% or more, it first traded
-              less than a year ago, or it already doubled within days once.
+              <strong>Its past year</strong> is checked for three things: it first traded less than a year
+              ago, it already doubled within days once, or, at $5 or less, it lost 90% or more.
             </p>
             <p>
               <strong>Its latest report</strong> is checked for under six months of cash, and for at least 1.5

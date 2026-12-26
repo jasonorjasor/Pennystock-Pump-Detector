@@ -36,7 +36,6 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from ..discovery import read_registry
 from ..storage import ROOT, save_json
 from . import events, filings, forward, market, model, past
 from .gone import FULL_DIR
@@ -201,8 +200,14 @@ def count(folder=FULL_DIR, path=REFERENCE):
     return result
 
 
+def load(folder=MODEL_DIR):
+    """The second model, or None on a computer without it."""
+    return forward.load(folder) if (Path(folder) / "model.joblib").exists() else None
+
+
 def names(workspace):
     """Listed common stocks that the live test does not download, but the page may rate."""
+    from ..discovery import read_registry
     state = read_registry(workspace)
     kinds = {r["symbol"]: r["security_type"] for r in state["identities"]}
     seen = max(r["as_of"] for r in state["observations"])

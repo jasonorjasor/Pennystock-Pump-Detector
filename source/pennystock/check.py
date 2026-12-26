@@ -3,6 +3,9 @@
 The estimate comes from the frozen live-test model, which is only read here. Every percentage is a
 count from past days, stored in `check_reference.json`, and never a promise about this stock. Finding
 nothing is reported as "no warning signs found", because it does not mean a stock is safe.
+
+Stocks above $5 and up to $20 have their own model and their own counts, from `lab/higher.py`. Only the
+signs that passed there are named for them.
 """
 import json
 from pathlib import Path
@@ -12,7 +15,7 @@ import pandas as pd
 
 from . import background, doubling, reports, sec
 from .calendar import completed_session, sessions_between
-from .lab import MARKET_DIR, events, forward, market
+from .lab import MARKET_DIR, events, forward, higher, market
 from .pipeline import validate_ticker
 from .storage import DEFAULT_WORKSPACE, save_json
 
@@ -22,7 +25,7 @@ ESTIMATES = [0, .1, .2, .3, .4, .5, .6, .7, 1]
 LEVELS = [(.5, "Very high risk"), (.3, "High risk"), (.2, "Raised risk"), (0, "No warning signs found")]
 
 
-OUTSIDE = {"price": "costs more than $5", "volume": "trades less than $250,000 on a typical day, so selling it could be hard",
+OUTSIDE = {"price": "costs more than $20", "still": "barely moves from day to day", "volume": "trades less than $250,000 on a typical day, so selling it could be hard",
            "listing": "is not in the lists of ordinary shares on U.S. exchanges. It may be a fund, or trade over the counter, where many pump-and-dump schemes happen"}
 
 
@@ -55,6 +58,8 @@ FILED = {
     "late": "Told the SEC a financial report would be late ({})",
 }
 NOTE = "Signs from its past and its filings mark a riskier kind of stock, not a fall about to happen."
+CAUTION = ("This is a new stock. In December 2026 the SEC described new stocks being pushed in chat groups. We could check six that cost more than $5, "
+           "and four showed no price warning right before they collapsed or trading was stopped.")
 AGAINST = {"listing": "other stocks in the same months", "calm": "other stocks whose price looked calm"}
 
 
@@ -115,8 +120,8 @@ def _background_rates(days, folder):
             "signs": {name: {"calm": _rate(days[days[name] & days.calm]), "with_price_signs": _rate(days[days[name] & ~days.calm])} for name in names}}
 
 
-def reference():
-    return json.loads(REFERENCE.read_text(encoding="utf-8"))
+def reference(path=REFERENCE):
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def listings(workspace=DEFAULT_WORKSPACE):
@@ -135,18 +140,19 @@ def _background_signs(ticker, filed, histories, reported, past, calm):
     return [{"sign": name, "text": text, "note": NOTE} | past["signs"][name]["calm" if calm else "with_price_signs"] | compared for name, text in said.items()]
 
 
-def check_many(tickers, bars, model=None, listed=None, now=None, filed=None, year=None, reported=None):
+def check_many(tickers, bars, model=None, listed=None, now=None, filed=None, year=None, reported=None, second=None):
     """{ticker: what stands out on its latest finished trading day}, from prices already downloaded.
 
     `filed` is what `sec.recent` returns. A stock without a `cik` in the answer had no filings checked.
     `year` holds a year of prices. Stocks marked `year` in the answer had that year looked at.
     `reported` is what `reports.recent` returns. Stocks marked `reported` had recent numbers.
+    `second` is the model for stocks above $5, which are marked `dear`.
     """
-    past, day = reference(), completed_session(now=now)
+    usual_past, dear_past, day = reference(), reference(higher.REFERENCE), completed_session(now=now)
     found = {}
     for ticker in tickers:
         listing = (listed or {}).get(ticker)
-        found[ticker] = {"ticker": ticker, "company": listing["issuer"] if listing else None, "due": str(day.date()), "usual": past["all"]["fell"],
+        found[ticker] = {"ticker": ticker, "company": listing["issuer"] if listing else None, "due": str(day.date()), "usual": usual_past["all"]["fell"],
                          "on_exchange": bool(listing) if listed else None, "signs": [], "similar": None, "state": "no_prices"}
         if filed and ticker in filed["stocks"]:
             found[ticker]["cik"] = filed["stocks"][ticker]["cik"]
@@ -164,36 +170,47 @@ def check_many(tickers, bars, model=None, listed=None, now=None, filed=None, yea
     last = rows[rows.ticker.isin(found)].groupby("ticker").tail(1).set_index("ticker", drop=False)
     if last.empty:
         return found
-    estimates = forward._rank_columns(last, model).boosted if model is not None else None
+    dear = last[last.price.gt(higher.LOW) & last.price.le(higher.HIGH)]
+    estimates = {} if model is None else forward._rank_columns(last.drop(dear.index), model).boosted.to_dict() if len(dear) < len(last) else {}
+    if second is not None and len(dear):
+        estimates |= forward._rank_columns(dear, second).boosted.to_dict()
+    for ticker in dear.index:
+        found[ticker] |= {"dear": True, "usual": dear_past["all"]["fell"]}
     histories = background.signs(last, year, day) if year is not None else {}
     for name, reached in steps(last).items():
         measure, _, words = SIGNS[name]
         for ticker, value, step in zip(last.index, measure(last), reached):
             if step:
-                found[ticker]["signs"].append({"sign": name, "text": words(float(value))} | past["signs"][name][step - 1])
-    for ticker, session, price, dollars in zip(last.index, last.session, last.price, last.dollar_volume):
+                found[ticker]["signs"].append({"sign": name, "text": words(float(value))} | (dear_past if ticker in dear.index else usual_past)["signs"][name][step - 1])
+    for ticker, session, price, dollars, swings in zip(last.index, last.session, last.price, last.dollar_volume, last.prior_volatility):
         result, listing = found[ticker], (listed or {}).get(ticker)
+        above = ticker in dear.index
+        past = dear_past if above else usual_past
         behind = sessions_between(session, day)[1:]
         result |= {"session": str(session.date()), "price": float(price), "missing": [str(d.date()) for d in behind]}
         if len(behind) > OLDEST:
             result |= {"state": "old_prices", "signs": []}
             continue
-        older_signs = _background_signs(ticker, filed, histories, reported, past["background"], calm=not result["signs"])
+        own = {ticker: {name: said for name, said in histories.get(ticker, {}).items() if not above or name in higher.SHOWN}}
+        # Filings and reports were only tested on stocks at $5 or less.
+        older_signs = _background_signs(ticker, None if above else filed, own, None if above else reported, past["background"], calm=not result["signs"])
         if ticker in histories:
             result["year"] = True
-        if reported and ticker in reported["stocks"]:
+        if not above and reported and ticker in reported["stocks"]:
             result["reported"] = True
-        if listing and listing["listing_deficiency"]:
+        if not above and listing and listing["listing_deficiency"]:
             result["signs"].append({"sign": "listing", "text": "The exchange lists it as not meeting its rules", "against": AGAINST["listing"]} | past["listing"])
         result["signs"] += older_signs
         result["signs"].sort(key=lambda s: -s["fell"])
-        reason = "price" if price > events.MAX_PRICE else "volume" if dollars < events.MIN_DOLLAR_VOLUME else \
-            "listing" if result["on_exchange"] is False else None
+        reason = "price" if price > higher.HIGH else "volume" if dollars < events.MIN_DOLLAR_VOLUME else \
+            "listing" if result["on_exchange"] is False else "still" if above and not swings >= higher.SWINGS else None
         if reason:
             result |= {"state": "not_covered", "reason": reason}
             continue
         result["state"] = "checked"
-        if estimates is not None:
+        if above and any(s["sign"] == "new" for s in older_signs):
+            result["caution"] = CAUTION
+        if ticker in estimates:
             result["estimate"] = judged = float(estimates[ticker])
             at = int(np.digitize(judged, ESTIMATES[1:-1]))
             result["similar"] = past["estimates"][at]
@@ -211,14 +228,14 @@ def check_many(tickers, bars, model=None, listed=None, now=None, filed=None, yea
     return found
 
 
-def check(ticker, model=None, listed=None, now=None, fetch=market.fetch_bars, filed=None, reported=None):
+def check(ticker, model=None, listed=None, now=None, fetch=market.fetch_bars, filed=None, reported=None, second=None):
     """`check_many` for one stock, with its prices downloaded now."""
     ticker = ticker.strip().lstrip("$").upper()
     validate_ticker(ticker)
     day = completed_session(now=now)
     year, _ = fetch([ticker], str((day - background.KEPT).date()), str((day + pd.Timedelta(days=1)).date()), sleep=lambda seconds: None)
     bars = year[year.date >= day - forward.HISTORY].reset_index(drop=True) if len(year) else year
-    return check_many([ticker], bars, model, listed, now, filed, year if len(year) else None, reported)[ticker]
+    return check_many([ticker], bars, model, listed, now, filed, year if len(year) else None, reported, second)[ticker]
 
 
 def tools():
@@ -229,7 +246,7 @@ def tools():
 def look_up(ticker):
     from .page import saved_halt
     day, folder = completed_session(), sec.beside()
-    result = check(ticker, *tools(), filed=sec.recent(day, folder), reported=reports.recent(day, folder))
+    result = check(ticker, *tools(), filed=sec.recent(day, folder), reported=reports.recent(day, folder), second=higher.load())
     return result | {"halt": saved_halt(result["ticker"])}
 
 
@@ -244,13 +261,16 @@ def message(result):
         return f"The last complete prices for {name} are from {result['session']}. It may be halted or delisted."
     if result["state"] == "not_covered":
         return f"{name} {OUTSIDE[result['reason']]}. This check was not tested on stocks like that, so it gives no rating."
-    overall = f"For penny stocks overall it is {result['usual']:.0%}."
+    kind = "stocks from $5 to $20" if result.get("dear") else "penny stocks"
+    overall = f"For {kind} overall it is {result['usual']:.0%}."
     if result["similar"]:
         also = {0: "", 1: " and had a warning in their past or filings", 2: " and had two or more warnings in their past or filings"}[result.get("similar_past", 0)]
+        if result.get("dear"):
+            also = also.replace(" or filings", "")
         return f"Stocks that looked like {name}{also} fell sharply {result['similar']['fell']:.0%} of the time. {overall}"
     if result["signs"]:
         return f"Its strongest sign was followed by a sharp fall {result['signs'][0]['fell']:.0%} of the time. {overall}"
-    return f"Penny stocks overall still fell sharply {result['usual']:.0%} of the time."
+    return f"{kind[0].upper()}{kind[1:]} overall still fell sharply {result['usual']:.0%} of the time."
 
 
 def text(result):
@@ -261,14 +281,18 @@ def text(result):
     if result["state"] == "checked":
         lines.append(f"{result['level'].upper()} (prices through {result['session']})")
     lines.append(message(result))
+    if "caution" in result:
+        lines.append(result["caution"])
     rated = result["state"] == "checked"
     lines += [f"  - {s['text']}." + (f" Fell sharply after this: {s['fell']:.0%}" if rated else "") for s in result["signs"]]
     if result.get("missing"):
         lines.append(f"No complete prices yet for: {', '.join(result['missing'])}")
-    if rated and "cik" not in result:
+    if rated and result.get("dear"):
+        lines.append("Its SEC filings and reports were not used, because those signs were only tested on stocks at $5 or less.")
+    elif rated and "cik" not in result:
         lines.append("Its SEC filings were not checked.")
     if rated and "year" not in result:
         lines.append("Its past year was not checked.")
-    if rated and "reported" not in result:
+    if rated and not result.get("dear") and "reported" not in result:
         lines.append("No recent numbers for its cash or share count.")
     return "\n".join([*lines, "This is not financial advice, and no warning signs does not mean safe."])

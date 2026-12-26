@@ -59,7 +59,8 @@ const SCREENS = {
   "a quiet stock": ["/?stock=DEMOB", "Nothing stands out about DEMOB."],
   "a stock with report signs": ["/?stock=DEMOF", /of 100 stocks like DEMOF soon fell sharply/],
   "a stopped stock": ["/?stock=DEMOG", "Trading in DEMOG is stopped."],
-  "a stock over $5": ["/?stock=DEMOE", "We can't rate DEMOE."],
+  "a new stock over $5": ["/?stock=DEMOH", "DEMOH is new. Don't trust a calm chart."],
+  "a stock over $20": ["/?stock=DEMOE", "We can't rate DEMOE."],
   "an unknown name": ["/?stock=ZZZZ", "No ticker called “ZZZZ”"],
 } as const;
 

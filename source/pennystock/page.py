@@ -15,7 +15,7 @@ import pandas as pd
 from . import background, check, reports, sec
 from .calendar import completed_session, sessions_between
 from .discovery import read_registry
-from .lab import forward, market
+from .lab import forward, higher, market
 from .storage import DEFAULT_WORKSPACE, ROOT, atomic_text, writer_lock
 from .tracker import halts
 
@@ -23,14 +23,14 @@ RATINGS, SITE, DEMO = ROOT / "runs" / "ratings", ROOT / "web" / "dist", ROOT / "
 FILES = ("ratings.json", "prices.json")
 SERVED = (*FILES, "trades.json")  # Written by `lab reference`, not by the daily run.
 SHOWN = 65  # Sessions in the price chart.
-REASONS = {"price": "costs more than this check covers. It was only tested on stocks at $5 or less, so it gives no rating.",
+REASONS = {"price": "costs more than this check covers. It was only tested on stocks at $20 or less, so it gives no rating.",
            "gone": "is no longer in the lists of U.S. exchange stocks. It may have been delisted, or changed its symbol."}
 
 
 def _slim(result):
     """One stock as the page reads it."""
     kept = {k: result[k] for k in ("company", "state", "level", "session", "missing") if result.get(k) not in (None, [])}
-    kept |= {k: result[k] for k in ("cik", "year", "reported", "similar_past") if k in result} | ({"merged": True} if result.get("merged") else {})
+    kept |= {k: result[k] for k in ("cik", "year", "reported", "similar_past", "dear", "caution") if k in result} | ({"merged": True} if result.get("merged") else {})
     kept["message"] = check.message(result)
     if result["similar"]:
         kept |= {"fell": result["similar"]["fell"], "higher": result["similar"]["higher"]}
@@ -53,14 +53,32 @@ def _read(folder, name):
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
 
 
-def save(bars, names, model, state, folder=RATINGS, now=None, filed=None, year=None, stopped=None, reported=None):
+def above_five():
+    """The usual rate for stocks from $5 to $20, and what it was counted on."""
+    past = check.reference(higher.REFERENCE)
+    return {"usual": past["all"]["fell"]} | {k: past["all"][k] for k in ("days", "stocks")} | {k: past[k] for k in ("first", "last")}
+
+
+def widen(bars, names, day, workspace=DEFAULT_WORKSPACE, fetch=market.fetch_bars):
+    """Add the stocks the live test does not download. If that fails, the others are still rated, and these keep their last rating for a few days."""
+    more = []
+    try:
+        more = sorted(set(higher.names(workspace)) - set(names))
+        added, failed = fetch(more, str((day - forward.HISTORY).date()), str((day + pd.Timedelta(days=1)).date())) if more else ([], [])
+        state = f"{len(more)} more stocks, {len(failed)} parts failed"
+    except Exception as exc:
+        added, state = [], f"failed ({type(exc).__name__}: {exc})"
+    return pd.concat([bars, added], ignore_index=True) if len(added) else bars, sorted({*names, *more}), {"above_five": state}
+
+
+def save(bars, names, model, state, folder=RATINGS, now=None, filed=None, year=None, stopped=None, reported=None, second=None):
     """Rate every stock and replace the page's files. One whose prices did not arrive keeps its last rating for a few days.
 
     `stopped` is what `halts.current` returned. None means the list could not be read, and the page says so.
     """
     day, past = completed_session(now=now), check.reference()
     listed = {r["symbol"]: r for r in state["identities"]}
-    found = check.check_many(names, bars, model, listed, now, filed, year, reported)
+    found = check.check_many(names, bars, model, listed, now, filed, year, reported, second)
     stocks = {t: _slim(r) for t, r in found.items()}
     closes = {t: dict(zip(r["closes"].date.dt.strftime("%Y-%m-%d"), r["closes"].Close.round(4))) for t, r in found.items() if "closes" in r}
     before, prices = (_read(folder, name) for name in FILES)
@@ -78,7 +96,7 @@ def save(bars, names, model, state, folder=RATINGS, now=None, filed=None, year=N
     current = {t: r["estimate"] for t, r in found.items() if "estimate" in r and r["session"] >= usual_day}
     ratings = {"session": usual_day, "usual": past["all"]["fell"], "rated": sum(r["state"] == "checked" for r in stocks.values()),
                "past": {k: past["all"][k] for k in ("days", "stocks")} | {k: past[k] for k in ("first", "last")},
-               "doubling": past["doubling"], "riskiest": sorted(current, key=current.get, reverse=True)[:6],
+               "dear": above_five(), "doubling": past["doubling"], "riskiest": sorted(current, key=current.get, reverse=True)[:6],
                "filings_through": filed["through"] if filed else None,
                "reports_through": reported["through"] if reported else None,
                "halts": None if stopped is None else {"checked": pd.Timestamp(now or pd.Timestamp.now("UTC")).isoformat(timespec="minutes"), "stopped": stopped},
@@ -119,9 +137,10 @@ def refresh(workspace=DEFAULT_WORKSPACE, folder=RATINGS, fetch=market.fetch_bars
                                 "or see the page with made-up companies: python observatory.py page --demo")
     day, names = completed_session(), forward.universe(workspace)
     bars, failed = fetch(names, str((day - forward.HISTORY).date()), str((day + pd.Timedelta(days=1)).date()))
+    bars, names, wider = widen(bars, names, day, workspace, fetch)
     model, _ = check.tools()
     added, status = extras(bars, day, workspace, folder, fetch)
-    return save(bars, names, model, read_registry(workspace), folder, **added) | {"chunks_failed": len(failed)} | status
+    return save(bars, names, model, read_registry(workspace), folder, second=higher.load(), **added) | {"chunks_failed": len(failed)} | wider | status
 
 
 class _Handler(SimpleHTTPRequestHandler):

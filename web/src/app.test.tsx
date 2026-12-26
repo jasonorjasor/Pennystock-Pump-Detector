@@ -11,6 +11,7 @@ const ratings: Ratings = {
   session: "2026-12-22",
   usual: 0.2056,
   rated: 3,
+  dear: { usual: 0.0909, days: 405559, stocks: 2686, first: "2025-07-01", last: "2026-12-08" },
   doubling: {
     stocks: 222,
     fewest: 208,
@@ -102,6 +103,21 @@ const ratings: Ratings = {
       session: "2026-12-22",
       message: "Its strongest sign was followed by a sharp fall 49% of the time.",
       signs: [{ text: "Wild price swings, around 20% a day", fell: 0.4915, usual: 0.2056 }],
+    },
+    FRESH: {
+      company: "Fresh Holdings - Ordinary Shares",
+      state: "checked",
+      level: "Some warning signs",
+      session: "2026-12-22",
+      message: "",
+      fell: 0.1946,
+      higher: 0.42,
+      cik: 7,
+      year: true,
+      similar_past: 1,
+      dear: true,
+      caution: "This is a new stock.",
+      signs: [{ text: "Only started trading in September 2026", fell: 0.127, usual: 0.068 }],
     },
     THIN: {
       company: "Thin Corp.",
@@ -531,4 +547,16 @@ test("matching and rounding", () => {
   expect(suggest(ratings, "p").map((m) => m.ticker)).toEqual(["PUMP"]);
   expect(suggest(ratings, "  ")).toEqual([]);
   expect([0, 0.0692, 0.999].map(outOf100)).toEqual([1, 7, 99]);
+});
+
+test("a new stock's low count never leads, and is compared with stocks at its own price", async () => {
+  window.history.replaceState(null, "", "/?stock=FRESH");
+  render(<App />);
+  await screen.findByRole("heading", { level: 1, name: "FRESH is new. Don't trust a calm chart." });
+  const page = document.body.textContent ?? "";
+  expect(page).toContain("This is a new stock.");
+  expect(page).toContain("19 of 100 stocks like it still fell sharply, against 9 for stocks from $5 to $20");
+  expect(page).toContain("filings and reports were not used");
+  expect(page).not.toContain("For penny stocks overall");
+  expect(page).not.toContain("green light");
 });

@@ -2,7 +2,7 @@
   "demo": true,
   "session": "2026-12-18",
   "usual": 0.2056,
-  "rated": 4,
+  "rated": 5,
   "past": {
     "days": 272034,
     "stocks": 1954,
@@ -176,13 +176,43 @@
       "message": "The last complete prices for DEMOG are from 2026-12-03. It may be halted or delisted.",
       "signs": [],
       "cik": 0
+    },
+    "DEMOH": {
+      "company": "Example New Holdings Ltd. - Ordinary Shares",
+      "state": "checked",
+      "level": "Some warning signs",
+      "session": "2026-12-18",
+      "cik": 0,
+      "year": true,
+      "similar_past": 1,
+      "dear": true,
+      "caution": "This is a new stock. In December 2026 the SEC described new stocks being pushed in chat groups. We could check six that cost more than $5, and four showed no price warning right before they collapsed or trading was stopped.",
+      "message": "Stocks that looked like DEMOH and had a warning in their past fell sharply 20% of the time. For stocks from $5 to $20 overall it is 9%.",
+      "fell": 0.1952,
+      "higher": 0.4391,
+      "signs": [
+        {
+          "text": "Only started trading in September 2026",
+          "fell": 0.1274,
+          "usual": 0.0678,
+          "against": "other stocks whose price looked calm",
+          "note": "Signs from its past and its filings mark a riskier kind of stock, not a fall about to happen."
+        }
+      ]
     }
   },
   "others": {
     "DEMOE": ["Example Bank Corporation - Common Stock", "price"]
   },
   "reasons": {
-    "price": "costs more than this check covers. It was only tested on stocks at $5 or less, so it gives no rating.",
+    "price": "costs more than this check covers. It was only tested on stocks at $20 or less, so it gives no rating.",
     "gone": "is no longer in the lists of U.S. exchange stocks. It may have been delisted, or changed its symbol."
+  },
+  "dear": {
+    "usual": 0.0913,
+    "days": 405559,
+    "stocks": 2686,
+    "first": "2025-07-01",
+    "last": "2026-12-08"
   }
 }

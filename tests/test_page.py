@@ -111,7 +111,7 @@ class PageTests(unittest.TestCase):
         real, demo = self.save("shape", filed=filed, year=self.long, stopped=stopped, reported={"through": "2025-06-30", "stocks": {t: {} for t in NAMES}}), [json.loads((page.DEMO / name).read_text(encoding="utf-8")) for name in page.FILES]
         self.assertEqual(set(demo[0]), set(real[0]) | {"demo"})
         self.assertEqual(set(demo[1]), set(real[1]))
-        allowed = {k for s in real[0]["stocks"].values() for k in s} | {"missing"}
+        allowed = {k for s in real[0]["stocks"].values() for k in s} | {"missing", "dear", "caution"}
         for ticker, stock in demo[0]["stocks"].items():
             self.assertLessEqual(set(stock), allowed)
             self.assertEqual(len(demo[1]["closes"][ticker]), len(demo[1]["sessions"]))
@@ -198,6 +198,23 @@ class PageTests(unittest.TestCase):
                 patch.object(forward, "load", return_value=self.model), patch("pennystock.discovery.read_registry", return_value=registry()):
             status = cli._log_model_picks(workspace)
         self.assertEqual((status["state"], "disk full" in status["page"]), ("logged", True))
+
+    def test_losing_the_extra_download_costs_the_usual_stocks_nothing(self):
+        seen = registry()
+        for row in seen["observations"]:
+            row["latest_price"] = 15.0 if row["ticker"] == "DEAR" else 2.0
+        asked = []
+
+        def fetch(names, start, end):
+            asked.append(names)
+            raise OSError("offline")
+        with patch("pennystock.discovery.read_registry", return_value=seen):
+            bars, names, told = page.widen(self.long, NAMES, SESSIONS[DAY], self.root, fetch)
+        self.assertEqual((asked, names), ([["DEAR"]], sorted([*NAMES, "DEAR"])))
+        self.assertIs(bars, self.long)
+        self.assertIn("offline", told["above_five"])
+        with patch("pennystock.discovery.read_registry", side_effect=OSError("no list")):
+            self.assertEqual(page.widen(self.long, NAMES, SESSIONS[DAY], self.root, fetch)[1], NAMES)
 
     def test_the_server_gives_out_the_page_and_its_own_files_only(self):
         self.save("served")

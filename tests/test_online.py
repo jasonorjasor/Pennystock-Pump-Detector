@@ -14,9 +14,10 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "source"))
 from pennystock import background, check, cli, online, page, reports, shareable, tracker
+from pennystock.lab import higher
 
 
-SAID = "AA costs more than $5. This check was not tested on stocks like that, so it gives no rating."
+SAID = "AA costs more than $20. This check was not tested on stocks like that, so it gives no rating."
 
 
 def stock(text="Jumped 50% in one day", message=SAID, sign=None, **more):
@@ -72,6 +73,18 @@ class OnlineTests(unittest.TestCase):
             self.assertNotIn("0.43", str(stopped.exception))
         self.assertFalse((self.root / "never").exists())
 
+    def test_each_price_range_may_quote_its_own_counts_only(self):
+        cheap, dear = (r["signs"]["jump"][0]["fell"] for r in (check.reference(), check.reference(higher.REFERENCE)))
+        self.assertNotEqual(cheap, dear)
+        for fell, more, fits in ((dear, {"dear": True, "caution": check.CAUTION}, True), (cheap, {"dear": True}, False), (dear, {}, False), (dear, {"dear": True, "caution": "It is $6.40"}, False)):
+            self.write(sign={"fell": fell, "usual": fell}, **more)
+            with self.subTest(more, fits=fits):
+                if fits:
+                    online.export(self.root / "both", **self.places)
+                else:
+                    with self.assertRaises(ValueError):
+                        online.export(self.root / "never", **self.places)
+
     def test_company_names_come_from_the_exchanges(self):
         self.write(company="AA Company $0.43", top={"others": {"GONE": ["0.43 Inc.", "gone"]}})
         online.export(self.root / "out", **self.places)
@@ -105,6 +118,7 @@ class OnlineTests(unittest.TestCase):
         results = [base | {"state": s} for s in ("no_prices", "too_little_history", "old_prices", "checked")]
         results += [base | {"state": "not_covered", "reason": r} for r in check.OUTSIDE]
         results += [base | {"state": "checked", "signs": [{"fell": .5}]}] + [base | {"state": "checked", "similar": {"fell": 1.0}, "similar_past": n} for n in (0, 1, 2)]
+        results += [r | {"dear": True} for r in results]
         for result in results:
             self.write(message=check.message(result))
             with self.subTest(result):

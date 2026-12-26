@@ -34,13 +34,14 @@ With real stocks, after setting up as described under "Start here" and running `
 ```
 
 - The first screen lets you buy real past doublings with pretend money and see what happened next. The demo uses made-up ones.
-- Every percentage is a count from 272,034 past days the model had not been trained on.
+- Every percentage is a count from past days the model had not been trained on: 272,034 for stocks at $5 or less, and 405,559 for stocks from $5 to $20.
 - Each warning sign is shown with its own record. Of stocks that had just doubled in six days, 71% soon fell sharply, against 21% overall.
 - It can also check two kinds of SEC filings that came before sharp falls. The SEC asks automated tools for a contact email, so this is off until you save yours in `runs/filings/contact.txt`. After the first run it sends one request a day, plus one larger file each quarter for the two signs below. Without it, the page says filings were not checked.
 - It says when trading in a stock is stopped, who stopped it and since when, because then nobody can sell it.
 - It names three warnings from a stock's past: it lost 90% in a year, only started trading recently, or already doubled within days once. Four other signs that paid tools show [did not pass the same test](docs/DECISIONS.md#34-test-what-other-tools-show-before-adding-it), so they are not on the page.
 - It says when a company's latest report showed under six months of cash, or at least 1.5 times as many shares as a year before.
-- It gives no rating to stocks it was not tested on: over $5, thinly traded, or not on a U.S. exchange.
+- It gives no rating to stocks it was not tested on: over $20, thinly traded, or not on a U.S. exchange.
+- Stocks from $5 to $20 have their own model and counts. A new one always comes with a caution, because the pumps the SEC described in December 2026 often looked calm until they collapsed.
 - It asks how you heard about the stock, and answers with what the FBI and FINRA warn about. The answer is not saved and does not change the rating.
 - `page --export FOLDER` saves a version that may be shared: ratings and signs, none of Yahoo's prices, TradingView's chart on request, and made-up stocks in the game. The daily run publishes it to GitHub Pages only if `runs/ratings/online.txt` exists.
 - It never calls a stock safe. The best answer the page gives is "Nothing stands out", next to "That is not a green light."

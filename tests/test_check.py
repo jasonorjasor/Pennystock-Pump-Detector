@@ -12,11 +12,20 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "source"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from pennystock import check, cli
 from pennystock.calendar import sessions_between
-from pennystock.lab import events, forward
+from pennystock.lab import events, forward, higher
 from test_forward import CUT, DAY, close_of
 from test_lab import SESSIONS, history
 
 LISTED = {f"T{k:02d}": {"issuer": f"Company {k} Common Stock", "listing_deficiency": False} for k in range(40)}
+
+
+class Always:
+    """A model that gives every stock the same estimate."""
+    def __init__(self, estimate):
+        self.estimate = estimate
+
+    def predict_proba(self, rows):
+        return np.tile([1 - self.estimate, self.estimate], (len(rows), 1))
 
 
 class CheckTests(unittest.TestCase):
@@ -59,6 +68,50 @@ class CheckTests(unittest.TestCase):
             self.assertAlmostEqual(found["estimate"], expected[ticker], places=9)
             bin_ = sum(expected[ticker] >= edge for edge in check.ESTIMATES[1:-1])
             self.assertEqual(found["similar"], check.reference()["estimates"][bin_])
+
+    def priced(self, price, second="own", start=None, swings=1.5):
+        """The quiet stock at another price, optionally first traded on `start`, with a filing on record."""
+        bars = self.calm()
+        fields = ["Open", "High", "Low", "Close"]
+        middle = bars.Close.iloc[-81:].mean()
+        shape = (bars[fields] / middle) ** swings
+        bars[fields] = shape / shape.Close.iloc[-1] * price
+        if start is not None:
+            bars = bars.iloc[start:].reset_index(drop=True)
+        filed = {"through": str(SESSIONS[DAY].date()), "stocks": {"T01": {"cik": 7, "registered": str(SESSIONS[DAY - 3].date())}}}
+        artifact = self.model | {"models": {"boosted": Always(.15)}} if second == "own" else second
+        return check.check_many(["T01"], bars[bars.date >= SESSIONS[DAY] - forward.HISTORY].reset_index(drop=True), self.model, LISTED, close_of(DAY), filed, bars, None, artifact)["T01"]
+
+    def test_each_price_range_uses_its_own_model_and_counts(self):
+        dear, cheap = check.reference(higher.REFERENCE), check.reference()
+        found = self.priced(8)
+        self.assertEqual((found["state"], found["estimate"], found["similar"]), ("checked", .15, dear["estimates"][1]))
+        self.assertEqual(found["usual"], dear["all"]["fell"])
+        self.assertIn("stocks from $5 to $20 overall", check.message(found))
+        # A filing was only tested at $5 or less.
+        self.assertEqual(found["signs"], [])
+        low = self.priced(4)
+        self.assertNotEqual(low["estimate"], .15)
+        self.assertNotIn("dear", low)
+        self.assertEqual((low["usual"], [s["sign"] for s in low["signs"]]), (cheap["all"]["fell"], ["registered"]))
+        self.assertEqual((self.priced(5)["usual"], self.priced(20)["usual"]), (cheap["all"]["fell"], dear["all"]["fell"]))
+        self.assertEqual([self.priced(p).get("reason") for p in (20, 21)], [None, "price"])
+
+    def test_a_new_stock_above_five_dollars_always_comes_with_the_caution(self):
+        found = self.priced(8, start=-120)
+        self.assertEqual(([s["sign"] for s in found["signs"]], found["caution"], found["level"]), (["new"], check.CAUTION, "Some warning signs"))
+        self.assertIn(check.CAUTION, check.text(found))
+        self.assertNotIn("caution", self.priced(8))
+
+    def test_a_stock_that_barely_moves_gets_no_rating_above_five_dollars(self):
+        found = self.priced(10, swings=.2)
+        self.assertEqual((found["state"], found["reason"]), ("not_covered", "still"))
+        self.assertEqual(self.priced(4, swings=.2)["state"], "checked")
+
+    def test_without_the_second_model_the_strongest_sign_decides(self):
+        found = self.priced(8, second=None, start=-120)
+        self.assertNotIn("estimate", found)
+        self.assertEqual(found["level"], "Some warning signs")
 
     def test_only_the_highest_step_of_each_sign_is_named(self):
         quiet = self.look(bars=self.calm(), model=False)

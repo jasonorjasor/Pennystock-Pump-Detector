@@ -89,12 +89,16 @@ function When({ stock, ratings }: { stock: Stock; ratings: Ratings }) {
       {stock.missing
         ? `Later prices were missing or incomplete (${stock.missing.map((d) => day(d, { weekday: undefined })).join(", ")}).`
         : "If it is moving today, that is not included."}{" "}
-      {stock.cik !== undefined && filings
-        ? `Uses SEC filings through ${day(filings)}.`
-        : stock.state === "checked" && "Its SEC filings were not checked."}{" "}
+      {stock.dear
+        ? "Its SEC filings and reports were not used, because those signs were only tested on stocks at $5 or less. "
+        : stock.cik !== undefined && filings
+          ? `Uses SEC filings through ${day(filings)}. `
+          : stock.state === "checked" && "Its SEC filings were not checked. "}
       {stock.reported && ratings.reports_through
         ? `Cash and share counts come from reports filed through ${day(ratings.reports_through, { weekday: undefined })}. `
-        : stock.state === "checked" && "There are no recent numbers for its cash or share count. "}
+        : stock.state === "checked" &&
+          !stock.dear &&
+          "There are no recent numbers for its cash or share count. "}
       {stock.state === "checked" && !stock.year && "Its past year was not checked. "}
       {!ratings.halts && "Whether trading is stopped was not checked. "}
       {Boolean(stock.cik) && (
@@ -104,8 +108,12 @@ function When({ stock, ratings }: { stock: Stock; ratings: Ratings }) {
   );
 }
 
+/** A new stock can look calm right up to its collapse, so a low count must not lead. */
+const doubted = (stock?: Stock) => stock?.caution && !stock.level?.endsWith("igh risk");
+
 function headline(ticker: string, stock?: Stock) {
   if (stock?.state !== "checked") return `We can't rate ${ticker}.`;
+  if (doubted(stock)) return `${ticker} is new. Don't trust a calm chart.`;
   // Never good news, only no news.
   if (stock.level === "No warning signs found") return `Nothing stands out about ${ticker}.`;
   if (stock.fell !== undefined)
@@ -117,22 +125,25 @@ function headline(ticker: string, stock?: Stock) {
 
 function Meaning({ stock, usual }: { stock: Stock; usual: number }) {
   const calm = stock.level === "No warning signs found";
+  const kind = stock.dear ? "stocks from $5 to $20" : "penny stocks";
   return (
     <>
+      {stock.caution && <p>{stock.caution}</p>}
       <p>
         <strong>{calm ? "That is not a green light." : `${stock.level}.`}</strong>{" "}
         {stock.fell === undefined
           ? stock.message
-          : calm
-            ? `${outOf100(stock.fell)} of 100 stocks like it still fell sharply, against ${outOf100(usual)} for penny stocks overall.`
-            : `For penny stocks overall it is ${outOf100(usual)} of 100.`}
+          : calm || doubted(stock)
+            ? `${outOf100(stock.fell)} of 100 stocks like it still fell sharply, against ${outOf100(usual)} for ${kind} overall.`
+            : `For ${kind} overall it is ${outOf100(usual)} of 100.`}
         {stock.higher !== undefined &&
           ` Ten trading days later, ${outOf100(stock.higher)} of 100 were higher than when they started.`}
       </p>
       {stock.similar_past && (
         <p>
           That counts only stocks that also had{" "}
-          {stock.similar_past === 1 ? "a warning" : "two or more warnings"} in their past or filings.
+          {stock.similar_past === 1 ? "a warning" : "two or more warnings"} in their past
+          {stock.dear ? "" : " or filings"}.
         </p>
       )}
       {calm && (
@@ -230,7 +241,9 @@ export function Result({
           {found.ticker} {found.reason}
         </p>
       )}
-      {stock && checked && !halt && <Meaning stock={stock} usual={ratings.usual} />}
+      {stock && checked && !halt && (
+        <Meaning stock={stock} usual={stock.dear ? ratings.dear.usual : ratings.usual} />
+      )}
       {/* "It may be halted" adds nothing once that is known. */}
       {stock && (halt ? stock.state !== "old_prices" : !checked) && <p>{stock.message}</p>}
     </>

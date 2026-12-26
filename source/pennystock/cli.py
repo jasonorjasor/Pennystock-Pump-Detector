@@ -95,9 +95,11 @@ def _log_model_picks(workspace, attempts=3):
             from . import page
             from .calendar import completed_session
             from .discovery import read_registry
-            added, told = page.extras(kept["bars"], completed_session(), workspace)
-            status |= told
-            status["page"] = page.save(kept["bars"], kept["names"], forward.load(), read_registry(workspace), **added)
+            from .lab import higher
+            bars, names, wider = page.widen(kept["bars"], kept["names"], completed_session(), workspace, market.fetch_bars)
+            added, told = page.extras(bars, completed_session(), workspace)
+            status |= wider | told
+            status["page"] = page.save(bars, names, forward.load(), read_registry(workspace), second=higher.load(), **added)
             from . import online
             status["online"] = online.daily()
         except Exception as exc:

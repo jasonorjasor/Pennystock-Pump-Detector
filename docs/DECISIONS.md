@@ -538,6 +538,18 @@ That comparison leaves out posts made on the jump day itself, because daily pric
 
 **Weak spot.** SEC filings and company reports were not tested above $5. The SEC's list is ten stocks, seven collapses or trading stops fall inside the saved prices, and these are allegations. The $20 limit was a choice. Two of the ten collapsed from more than that.
 
+### 46. Rate stocks from $5 to $20, with their own model and counts
+
+**Choice.** The page now rates stocks up to $20. Those above $5 use a second model, trained only on them, and rates counted only on them. The frozen live model still rates stocks at $5 or less and nothing about its test changed. Its picks are saved first. The extra prices are downloaded after that, and if the download fails, the other ratings still go out.
+
+**Why not one model.** Sharp falls follow 9% of days above $5, against 21% at $5 or less. One set of numbers would be wrong for one of the two groups. The safety filter for the public page refuses a stock that quotes the other group's rates.
+
+**What is left out above $5.** Filings, company reports, the exchange's list of rule breakers and "lost 90% in a year" are not used there, because they were not tested or did not pass. Stocks that normally move less than 1% a day get no rating, because they were not part of the test.
+
+**A low number is not good news.** The model gave CUPR 10% the day before it collapsed. So every new stock above $5 comes with a caution about the SEC's case. Unless the rating is high, the headline warns about the stock being new and does not lead with the count.
+
+**Weak spot.** The second model has no live test. Its numbers come from past days it had not seen. The caution is a judgment based on six stocks, not a measured rate.
+
 ## Hard questions
 
 **Does it still look for pumps?**

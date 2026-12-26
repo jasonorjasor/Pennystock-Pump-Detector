@@ -31,6 +31,10 @@ export interface Stock {
   reported?: boolean;
   /** Warnings in its past or filings, 2 meaning two or more. `fell` and `higher` count only days with as many. */
   similar_past?: 1 | 2;
+  /** Costs more than $5, so its counts come from stocks between $5 and $20. */
+  dear?: boolean;
+  /** Why a low count means little for this one. */
+  caution?: string;
   /** Shares were merged during the chart, so its older prices are not what people paid. */
   merged?: boolean;
   signs: Sign[];
@@ -69,6 +73,8 @@ export interface Ratings {
   session: string;
   usual: number;
   rated: number;
+  /** The same for stocks from $5 to $20. */
+  dear: { usual: number; days: number; stocks: number; first: string; last: string };
   doubling: Doubling;
   past: { days: number; stocks: number; first: string; last: string };
   riskiest: string[];
