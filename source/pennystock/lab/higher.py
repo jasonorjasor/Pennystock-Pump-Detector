@@ -28,6 +28,7 @@ A rating above $5 needs part 2 to pass. A single sign may be shown only if it pa
 and a sign that fails is not tried again with another definition. SEC filings and company reports were not
 downloaded for stocks that were always above $5, so those signs are not tested here.
 """
+import hashlib
 from concurrent.futures import ProcessPoolExecutor
 from multiprocessing import get_context
 from pathlib import Path
@@ -35,11 +36,16 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from ..storage import save_json
-from . import events, filings, market, model, past
+from ..discovery import read_registry
+from ..storage import ROOT, save_json
+from . import events, filings, forward, market, model, past
 from .gone import FULL_DIR
 
 LOW, HIGH, SWINGS, FROM, RISEN = events.MAX_PRICE, 20.0, .01, "2025-07-01", 1.5
+MODEL_DIR = ROOT / "runs" / "higher_v1"
+REFERENCE = Path(__file__).parents[1] / "check_reference_higher.json"
+DOWNLOAD_BELOW = 30.0  # So a stock that falls by a third between two looks at the lists is still seen.
+SHOWN = ("new", "doubled_before")  # The two background signs that passed.
 NAMED = ("MSS", "CCTG", "MNDR", "MFI", "ORKT", "CUPR", "UFG", "VNTG", "NUTR", "TCGL")
 # The collapse, or the day the SEC stopped trading. The other four came before the first saved price.
 COLLAPSED = (("ORKT", "2024-10-24"), ("ORKT", "2025-01-17"), ("CUPR", "2025-08-15"), ("UFG", "2025-10-02"),
@@ -149,3 +155,56 @@ def before(folder=FULL_DIR):
                        "signs": [name for name in SIGNS if len(rows) and rows[name].any()],
                        "highest_estimate": float(rows.boosted.max()) if rows.boosted.notna().any() else None})
     return result
+
+
+def train(folder=FULL_DIR, target=MODEL_DIR):
+    """Train the page's model for these stocks on every finished day. It has the same form as the frozen one, and its own folder."""
+    import joblib
+    target = Path(target)
+    if (target / "model.joblib").exists():
+        raise ValueError(f"{target} already holds a model")
+    days = pd.read_parquet(Path(folder) / "higher_days.parquet")
+    days = days[days.known]
+    x = model.inputs(days)
+    artifact = {"low": x.quantile(.001), "high": x.quantile(.999)}
+    clipped = x.clip(artifact["low"], artifact["high"], axis=1)
+    artifact["models"] = {"boosted": model.models()["boosted"].fit(clipped, days.reversal.astype(int))}
+    artifact["probe"] = forward._rank_columns(forward._probe(), artifact)
+    target.mkdir(parents=True, exist_ok=True)
+    joblib.dump(artifact, target / "model.joblib")
+    save_json(target / "registration.json", {
+        "model_sha256": hashlib.sha256((target / "model.joblib").read_bytes()).hexdigest(), "features": model.FEATURES,
+        "trained_on": {"first": str(days.session.min().date()), "last": str(days.session.max().date()), "ticker_days": len(days)},
+        "universe": f"Listed common stocks and ADRs above ${LOW:.0f} and up to ${HIGH:.0f}, with normal swings of at least {SWINGS:.0%} a day"})
+    return forward.registration(target)
+
+
+def count(folder=FULL_DIR, path=REFERENCE):
+    """What followed each sign and each estimate, on days the model had not seen. The numbers the page quotes."""
+    from ..check import ESTIMATES, _rate, steps
+    from ..check import SIGNS as PRICE_SIGNS
+    days = pd.read_parquet(Path(folder) / "higher_days.parquet")
+    days = days[days.known & days.boosted.notna() & ~named(days.ticker)]
+    result = {"first": str(days.session.min().date()), "last": str(days.session.max().date()), "all": _rate(days),
+              "signs": {name: [_rate(days[reached == step]) for step in range(1, len(PRICE_SIGNS[name][1]) + 1)]
+                        for name, reached in steps(days).items() if name != "price"}}
+    bins, held = np.digitize(days.boosted, ESTIMATES[1:-1]), days[list(SHOWN)].sum(axis=1)
+    result["estimates"] = plain = [_rate(days[bins == i]) for i in range(len(ESTIMATES) - 1)]
+
+    def cell(n, i):
+        rows = days[(held == n) & (bins == i)]
+        # Too few stocks to count on their own, so the warning adds nothing there.
+        return _rate(rows) if rows.ticker.nunique() >= filings.STOCKS else plain[i]
+    result["background"] = {"calm": _rate(days[days.quiet]), "estimates": [[cell(n, i) for i in range(len(plain))] for n in (1, 2)],
+                            "signs": {name: {"calm": _rate(days[days[name] & days.quiet]), "with_price_signs": _rate(days[days[name] & ~days.quiet])} for name in SHOWN}}
+    save_json(path, result)
+    return result
+
+
+def names(workspace):
+    """Listed common stocks that the live test does not download, but the page may rate."""
+    state = read_registry(workspace)
+    kinds = {r["symbol"]: r["security_type"] for r in state["identities"]}
+    seen = max(r["as_of"] for r in state["observations"])
+    return sorted(r["ticker"] for r in state["observations"] if r["as_of"] == seen and kinds.get(r["ticker"]) in market.COMMON
+                  and forward.DOWNLOAD_BELOW < (r.get("latest_price") or 0) <= DOWNLOAD_BELOW)

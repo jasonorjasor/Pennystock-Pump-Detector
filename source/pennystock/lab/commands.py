@@ -91,7 +91,9 @@ def run(workspace, lab_action, folder, through=None):
         return {"state": "complete", "results": str(Path(folder) / "past.json"), "useful": [n for n, r in found["signs"].items() if r["useful"]]}
     if lab_action == "higher":
         from . import higher
-        return higher.evaluate() | {"named_stocks": higher.before()}
+        result = higher.evaluate() | {"named_stocks": higher.before()}
+        higher.count()
+        return result
     if lab_action == "gone":
         from . import gone
         return gone.build()
