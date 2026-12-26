@@ -63,7 +63,7 @@ def build(folder=MARKET_DIR):
     return results
 
 
-def run(workspace, lab_action, folder, through=None):
+def run(lab_action, workspace=DEFAULT_WORKSPACE, folder=MARKET_DIR, through=None):
     if lab_action == "download":
         day = completed_session(through)
         return market.download(day + pd.Timedelta(days=1), symbols=market.listed_symbols(workspace), folder=folder)

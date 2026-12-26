@@ -3,14 +3,18 @@ import json
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
+from unittest.mock import patch
 
 import pandas as pd
 from opentimestamps.core.notary import BitcoinBlockHeaderAttestation, PendingAttestation
 from opentimestamps.core.timestamp import Timestamp
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "source"))
-from pennystock.lab import forward, stamp
+from pennystock import cli
+from pennystock.lab import backup, forward, gone, higher, stamp, talk
 
 EARLY, LATE = pd.Timestamp("2026-12-28T22:30Z"), pd.Timestamp("2026-12-30T00:00Z")
 
@@ -93,6 +97,28 @@ class StampTests(unittest.TestCase):
         self.add("2026-12-28", "2026-12-29T15:00:00+00:00")
         with self.assertRaisesRegex(ValueError, "belongs to a different entry"):
             self.run_it(Calendars())
+
+    def test_the_daily_run_stamps_new_picks_and_survives_a_failure(self):
+        (self.folder / "registration.json").write_text("{}")
+        for name in ("key", "briefing.md"):
+            (self.folder / name).write_text("")
+        for result, said in ((["1 of 1 sessions stamped"], "Timestamps: 1 of 1 sessions stamped"), (OSError("offline"), "Timestamps: failed (OSError: offline)")):
+            with self.subTest(said=said), patch.object(forward, "FORWARD_DIR", self.folder), patch.object(backup, "KEY_FILE", self.folder / "key"), \
+                    patch.object(backup, "last_saved", return_value="2026-12-28"), patch.object(cli, "_count_reddit", return_value=0), \
+                    patch.object(forward, "log_picks", return_value={"state": "logged", "picks": 16}), patch.object(stamp, "stamp", side_effect=result) as call:
+                self.assertEqual(cli._log_model_picks(self.folder)["state"], "logged")
+                call.assert_called_once_with(self.folder)
+                self.assertIn(said, (self.folder / "briefing.md").read_text())
+
+
+class CommandTests(unittest.TestCase):
+    def test_commands_without_options_run_when_typed(self):
+        """On 2026-12-25 these four crashed when typed, because only the code behind them was tested."""
+        for name, place, work in (("stamp", stamp, "stamp"), ("higher", higher, "evaluate"), ("gone", gone, "build"), ("talk", talk, "evaluate")):
+            with self.subTest(command=name), patch.object(place, work, return_value={}) as call, patch.object(higher, "before", return_value={}), \
+                    patch.object(higher, "count"), patch.object(sys, "argv", ["observatory.py", "lab", name]), redirect_stdout(StringIO()):
+                cli.main()
+                call.assert_called_once()
 
 
 if __name__ == "__main__":
