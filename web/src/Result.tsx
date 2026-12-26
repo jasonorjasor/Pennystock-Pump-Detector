@@ -138,7 +138,6 @@ function Meaning({ stock, usual }: { stock: Stock; usual: number }) {
         {stock.higher !== undefined &&
           ` Ten trading days later, ${outOf100(stock.higher)} of 100 were higher than when they started.`}
       </p>
-      {stock.caution && <p>{stock.caution}</p>}
       {stock.similar_past && (
         <p>
           That counts only stocks that also had{" "}
@@ -146,6 +145,7 @@ function Meaning({ stock, usual }: { stock: Stock; usual: number }) {
           {stock.dear ? "" : " or filings"}.
         </p>
       )}
+      {stock.caution && <p>{stock.caution}</p>}
       {calm && (
         <p>
           It only means the recent price and volume look ordinary
