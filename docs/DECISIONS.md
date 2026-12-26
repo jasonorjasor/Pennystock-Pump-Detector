@@ -161,7 +161,7 @@ The hand-written score loses to plain volatility. The best model beats volatilit
 
 **Why it can be checked.** Each entry contains a hash of the one before it, so an edited or deleted day is detected. The rules and the model's fingerprint are in [forward_test_registration.json](forward_test_registration.json), published before the first outcome was known.
 
-**Weak spot.** Hashes stored on one computer only prove something to a person who already has an earlier one. Publishing the latest hash regularly would close that gap.
+**Proof of time.** Hashes stored on one computer only prove something to a person who already has an earlier one. So each entry's hash is also stamped in the Bitcoin blockchain (decision 47).
 
 ## Engineering
 
@@ -549,6 +549,24 @@ That comparison leaves out posts made on the jump day itself, because daily pric
 **A low number is not good news.** The model gave CUPR 10% the day before it collapsed. So every new stock above $5 comes with a caution about the SEC's case. Unless the rating is high, the headline warns about the stock being new and does not lead with the count.
 
 **Weak spot.** The second model has no live test. Its numbers come from past days it had not seen. The caution is a judgment based on six stocks, not a measured rate.
+
+### 47. Stamp the live test's picks in public, every day
+
+**Choice.** After each session is logged, its fingerprint goes to two OpenTimestamps calendars. They put it in a Bitcoin block within hours. The first one, for December 24, 2026, is in blocks 981628 and 981632, more than two days before the next open.
+
+**Why.** The log already showed if an entry was changed later. It could not show when an entry was made, because that rested on this computer's clock. Now anyone given the log and the proofs can check both without trusting the author.
+
+**Why this service.** It is free, needs no account, and receives only a fingerprint. A commit on GitHub would be simpler, but the date inside a commit can be set by hand.
+
+**If it fails.** The picks are saved first, so nothing is lost. A missing stamp is tried again on the next run. One made after the next open is counted as too late.
+
+**Weak spot.** A stamp shows that the picks existed by a certain time. It does not show that no second log was kept. The rules and the model's fingerprint, published before the first pick, are what rule that out.
+
+### 48. Jobs that start together take turns
+
+**The problem.** On December 25, 2026 the computer woke up late and Windows started the daily run, discovery and the weekly review in the same second. They share a lock, and the daily run stopped at once instead of waiting. It was a holiday, so nothing was missed. On a trading day it could have cost a session.
+
+**Choice.** A job now waits up to a minute for the lock. Every job holds it only while saving. A lock left behind by a crash is still reported.
 
 ## Hard questions
 

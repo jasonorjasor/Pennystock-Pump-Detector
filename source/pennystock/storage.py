@@ -4,10 +4,12 @@ import json
 import os
 from pathlib import Path
 import tempfile
+import time
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_WORKSPACE = ROOT / "runs" / "observatory_v2"
+WAIT = 60  # Seconds. After a late wake-up Windows starts every missed task at once, and each holds the lock only briefly.
 
 
 def atomic_text(path, text):
@@ -49,10 +51,16 @@ def writer_lock(workspace):
         raise ValueError("Choose a new workspace, not an existing legacy run")
     workspace.mkdir(parents=True, exist_ok=True)
     lock = workspace / ".writer.lock"
-    try:
-        fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-    except FileExistsError:
-        raise RuntimeError(f"Another writer holds {lock}. If it crashed, verify its process has stopped before removing the lock.") from None
+    until = time.monotonic() + WAIT
+    while True:
+        try:
+            fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            break
+        # Windows refuses access for a moment while another job's lock is being removed.
+        except (FileExistsError, PermissionError):
+            if time.monotonic() >= until:
+                raise RuntimeError(f"Another writer holds {lock}. If it crashed, verify its process has stopped before removing the lock.") from None
+            time.sleep(.05)
     try:
         with os.fdopen(fd, "w") as f:
             f.write(str(os.getpid()))

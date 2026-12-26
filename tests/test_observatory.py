@@ -236,7 +236,7 @@ class WorkflowTests(unittest.TestCase):
                 pass
         alternate = self.base / "other"
         with writer_lock(alternate):
-            with self.assertRaises(RuntimeError):
+            with patch("pennystock.storage.WAIT", 0), self.assertRaises(RuntimeError):
                 with writer_lock(alternate):
                     pass
 

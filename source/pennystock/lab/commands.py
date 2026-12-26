@@ -27,6 +27,7 @@ def add_parser(sub):
     before = actions.add_parser("past", help="Test whether a stock's age, splits or insiders warn early, after `lab filings`")
     actions.add_parser("talk", help="Compare when people posted with when the price jumped, after `lab build` and `social collect`")
     actions.add_parser("gone", help="Add delisted companies in a second folder, after scripts/get_removed_prices.py")
+    actions.add_parser("stamp", help="Prove when each live test entry existed; the daily run does this too")
     actions.add_parser("higher", help="Test the warnings on stocks from $5 to $20, after `lab gone`")
     own = actions.add_parser("statements", help="Test whether cash, share counts, debts or sales warn early, after `lab past`; needs SEC_CONTACT set to download")
     for parser in (get, build, count, sec, before, own):
@@ -89,6 +90,9 @@ def run(workspace, lab_action, folder, through=None):
             return got
         found = past.evaluate(folder)
         return {"state": "complete", "results": str(Path(folder) / "past.json"), "useful": [n for n, r in found["signs"].items() if r["useful"]]}
+    if lab_action == "stamp":
+        from . import stamp
+        return {"timestamps": stamp.stamp()}
     if lab_action == "higher":
         from . import higher
         result = higher.evaluate() | {"named_stocks": higher.before()}

@@ -180,7 +180,7 @@ class ResearchTests(unittest.TestCase):
         dashboard = Path(__file__).resolve().parents[1] / "dashboard/dashboard.py"
         with patch.object(storage, "ROOT", Path(self.temp.name)), patch.object(storage, "DEFAULT_WORKSPACE", self.workspace):
             app = AppTest.from_file(str(dashboard)).run(timeout=20)
-            with storage.writer_lock(self.workspace):
+            with patch.object(storage, "WAIT", 0), storage.writer_lock(self.workspace):
                 next(b for b in app.button if b.label == "Record this evaluation").click().run(timeout=20)
                 self.assertEqual(len(app.exception), 0)
                 self.assertTrue(any("Another writer" in e.value for e in app.error))
