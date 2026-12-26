@@ -113,7 +113,7 @@ const doubted = (stock?: Stock) => stock?.caution && !stock.level?.endsWith("igh
 
 function headline(ticker: string, stock?: Stock) {
   if (stock?.state !== "checked") return `We can't rate ${ticker}.`;
-  if (doubted(stock)) return `${ticker} is new. Don't trust a calm chart.`;
+  if (doubted(stock)) return `${ticker} is new, so be extra careful.`;
   // Never good news, only no news.
   if (stock.level === "No warning signs found") return `Nothing stands out about ${ticker}.`;
   if (stock.fell !== undefined)
@@ -128,17 +128,17 @@ function Meaning({ stock, usual }: { stock: Stock; usual: number }) {
   const kind = stock.dear ? "stocks from $5 to $20" : "penny stocks";
   return (
     <>
-      {stock.caution && <p>{stock.caution}</p>}
       <p>
         <strong>{calm ? "That is not a green light." : `${stock.level}.`}</strong>{" "}
         {stock.fell === undefined
           ? stock.message
           : calm || doubted(stock)
-            ? `${outOf100(stock.fell)} of 100 stocks like it still fell sharply, against ${outOf100(usual)} for ${kind} overall.`
+            ? `${outOf100(stock.fell)} of 100 stocks like it ${calm ? "still" : "soon"} fell sharply, against ${outOf100(usual)} for ${kind} overall.`
             : `For ${kind} overall it is ${outOf100(usual)} of 100.`}
         {stock.higher !== undefined &&
           ` Ten trading days later, ${outOf100(stock.higher)} of 100 were higher than when they started.`}
       </p>
+      {stock.caution && <p>{stock.caution}</p>}
       {stock.similar_past && (
         <p>
           That counts only stocks that also had{" "}

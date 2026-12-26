@@ -552,10 +552,10 @@ test("matching and rounding", () => {
 test("a new stock's low count never leads, and is compared with stocks at its own price", async () => {
   window.history.replaceState(null, "", "/?stock=FRESH");
   render(<App />);
-  await screen.findByRole("heading", { level: 1, name: "FRESH is new. Don't trust a calm chart." });
+  await screen.findByRole("heading", { level: 1, name: "FRESH is new, so be extra careful." });
   const page = document.body.textContent ?? "";
   expect(page).toContain("This is a new stock.");
-  expect(page).toContain("19 of 100 stocks like it still fell sharply, against 9 for stocks from $5 to $20");
+  expect(page).toContain("19 of 100 stocks like it soon fell sharply, against 9 for stocks from $5 to $20");
   expect(page).toContain("filings and reports were not used");
   expect(page).not.toContain("For penny stocks overall");
   expect(page).not.toContain("green light");

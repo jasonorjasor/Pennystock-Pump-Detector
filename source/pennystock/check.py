@@ -58,8 +58,9 @@ FILED = {
     "late": "Told the SEC a financial report would be late ({})",
 }
 NOTE = "Signs from its past and its filings mark a riskier kind of stock, not a fall about to happen."
-CAUTION = ("This is a new stock. In December 2026 the SEC described new stocks being pushed in chat groups. We could check six that cost more than $5, "
-           "and four showed no price warning right before they collapsed or trading was stopped.")
+CAUTION = ("A low number does not clear a new stock. In December 2026 the SEC described new stocks being pushed in chat groups. We could check six that cost more than $5, "
+           "and four showed no price warning right before they collapsed or trading was stopped. "
+           "That says nothing about this company, only about how little a calm price proves.")
 AGAINST = {"listing": "other stocks in the same months", "calm": "other stocks whose price looked calm"}
 
 

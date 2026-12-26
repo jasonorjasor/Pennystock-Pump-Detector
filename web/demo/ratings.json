@@ -186,7 +186,7 @@
       "year": true,
       "similar_past": 1,
       "dear": true,
-      "caution": "This is a new stock. In December 2026 the SEC described new stocks being pushed in chat groups. We could check six that cost more than $5, and four showed no price warning right before they collapsed or trading was stopped.",
+      "caution": "A low number does not clear a new stock. In December 2026 the SEC described new stocks being pushed in chat groups. We could check six that cost more than $5, and four showed no price warning right before they collapsed or trading was stopped. That says nothing about this company, only about how little a calm price proves.",
       "message": "Stocks that looked like DEMOH and had a warning in their past fell sharply 20% of the time. For stocks from $5 to $20 overall it is 9%.",
       "fell": 0.1952,
       "higher": 0.4391,
