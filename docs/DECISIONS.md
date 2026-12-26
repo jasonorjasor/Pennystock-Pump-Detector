@@ -512,10 +512,36 @@ That comparison leaves out posts made on the jump day itself, because daily pric
 
 **Weak spot.** Nobody outside the project has watched it yet. The page's screens have to be captured again when the page changes. Finished frames and sound were checked by measuring them, not by ear.
 
+### 45. Test the warnings on stocks from $5 to $20
+
+**The problem.** In December 2026 the SEC accused 17 people of pushing ten small stocks in WhatsApp groups. The complaint gives dates. Most of the stocks collapsed from more than $5, where the stock check gives no rating.
+
+**What was done.** The same signs and the same model recipe were tested on 673,885 days of 3,168 stocks that cost $5 to $20, with delisted companies included. The rules were committed before any result was seen. The ten stocks were left out of every count.
+
+| | Result | Passed |
+|---|---|---|
+| Fell sharply, all days | 8.8% | |
+| Up 30 to 50% in six days | 28.1% | yes |
+| Doubled in six days | 65.5% | yes |
+| All other price signs | 2.1 to 5.5 times as often as usual | yes |
+| The model's picks that fell sharply | 51.3%, against 43.8% for the jumpiest stocks | yes |
+| First traded less than a year ago, calm price | 12.7% against 6.4% | yes |
+| Doubled in the past year, calm price | 19.6% against 6.2% | yes |
+| Lost 90% in a year, calm price | 31.5% against 6.7%, but too few stocks | no |
+| New and up by half, made from the ten stocks | 4.2% lost half, against 0.2%, but too few stocks and none in one half-year | no |
+
+**What it means.** The price signs and the model work above $5 too. Sharp falls are less than half as common there, so those stocks need their own model and their own rates. The rates for stocks at $5 or less must not be shown for them.
+
+**What it does not do.** It does not catch the pumps the SEC described. The day before the collapse, the model gave CUPR 10% and VNTG 23%. Only UFG was high, at 48%, and it had already begun to fall. On their last day, four of the six that cost more than $5 showed no price sign at all. What the page could have said about all six is that the stock is new. A low number must never be worded as safe.
+
+**Checks.** 400 random outcomes were worked out again from the raw prices, and none disagreed (one could not be compared). With outcomes shuffled within each day, days with an estimate of 50% or more fell 9.6% of the time, about the usual rate, instead of 63%.
+
+**Weak spot.** SEC filings and company reports were not tested above $5. The SEC's list is ten stocks, seven collapses or trading stops fall inside the saved prices, and these are allegations. The $20 limit was a choice. Two of the ten collapsed from more than that.
+
 ## Hard questions
 
 **Does it still look for pumps?**
-Not directly. It predicts sharp drops, and most of the model's picks were not rising: 56% fell on the day they were picked. There is no list of confirmed pumps to train on. As a check, stocks already up 30% in five days fell sharply 46% of the time, against 21% overall, and the model's lead over volatility was the same 2 points there as on all stocks, comparing the top third of each ranking. That check was made after seeing the data, so it is a hint, not a result.
+Not directly. It predicts sharp drops, and most of the model's picks were not rising: 56% fell on the day they were picked. There is no list of confirmed pumps long enough to train on. The SEC named ten in December 2026, and the model gave low numbers to most of those it could rate (decision 45). As a check, stocks already up 30% in five days fell sharply 46% of the time, against 21% overall, and the model's lead over volatility was the same 2 points there as on all stocks, comparing the top third of each ranking. That check was made after seeing the data, so it is a hint, not a result.
 
 **Isn't 70% just because you picked wild stocks?**
 Partly. Ordinary days on the same stocks fall sharply 51% of the time, so the fair number is the 18-point gap, with an interval of 8 to 28. Across the whole market the rate is 37%.
