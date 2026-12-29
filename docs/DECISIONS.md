@@ -568,6 +568,31 @@ That comparison leaves out posts made on the jump day itself, because daily pric
 
 **Choice.** A job now waits up to a minute for the lock. Every job holds it only while saving. A lock left behind by a crash is still reported.
 
+### 49. Test the warnings on quiet stocks that suddenly take off
+
+**The problem.** The stock check gives no rating to a stock that trades under $250,000 on a typical day. On December 29, 2026 it was tried on 59 stocks that had just lost half their value in one day. 33 had no rating the evening before, 30 of them for this reason. FAMI had risen 492% that day, and the page would have said it can't rate it.
+
+**What was done.** The same model recipe, trained only on days the page already rates, was tried on days when such a stock traded at least $250,000. There were 73,844 at $5 or less and 20,728 from $5 to $20. The rules were committed before any outcome was counted. Days after October 2026 were left out, because the crashes that raised the question had already been seen.
+
+| | $5 or less | $5 to $20 |
+|---|---|---|
+| Fell sharply, these days | 32.1% | 19.0% |
+| Fell sharply, days already rated | 19.1% | 8.5% |
+| The model's picks that fell sharply | 56.8% | 58.4% |
+| The jumpiest stocks | 50.9% | 52.0% |
+| The four levels, lowest to highest | 14, 30, 44, 64% | 9, 30, 42, 72% |
+| Passed | yes | yes |
+
+Most price signs passed too. Volume at 5 times normal and a 30% loss in a month did not, in either range. A 50% loss in a month did not above $5, with too few stocks.
+
+**What it means.** These days can be rated, and they are riskier than the days the page rates now. The estimates run a little low here, so the page must show rates counted on these days, not the ones it has.
+
+**Checks.** 400 random outcomes were worked out again from the raw prices and all agreed. With outcomes shuffled within each day, the highest level fell about as often as usual.
+
+**Weak spot.** The model leans on how jumpy a stock was before. A calm stock that jumps can get a low estimate: XHG rose 147% in a day, got 8%, and fell 63% the next day. Among days with a jump of 20% or more, few got an estimate under 20%, but 41% of those at $5 or less and 32% of those above fell sharply. The page must not show a reassuring number after a jump.
+
+**Still missing.** Of the 30 unrated crashes, 15 would now get a rating, and 14 of those would be raised risk or more. The other 15 did not trade $250,000 the day before, or cost too much. They stay unrated.
+
 ## Hard questions
 
 **Does it still look for pumps?**
