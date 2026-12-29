@@ -29,6 +29,7 @@ def add_parser(sub):
     actions.add_parser("gone", help="Add delisted companies in a second folder, after scripts/get_removed_prices.py")
     actions.add_parser("stamp", help="Prove when each live test entry existed; the daily run does this too")
     actions.add_parser("higher", help="Test the warnings on stocks from $5 to $20, after `lab gone`")
+    actions.add_parser("sudden", help="Test the warnings on normally quiet stocks that suddenly trade heavily, after `lab gone`")
     own = actions.add_parser("statements", help="Test whether cash, share counts, debts or sales warn early, after `lab past`; needs SEC_CONTACT set to download")
     for parser in (get, build, count, sec, before, own):
         parser.add_argument("--folder", type=Path, default=MARKET_DIR)
@@ -98,6 +99,9 @@ def run(lab_action, workspace=DEFAULT_WORKSPACE, folder=MARKET_DIR, through=None
         result = higher.evaluate() | {"named_stocks": higher.before()}
         higher.count()
         return result
+    if lab_action == "sudden":
+        from . import sudden
+        return {kind: {k: part[k] for k in ("days", "stocks", "fell", "fell_on_rated_days", "lead", "levels", "model_passed")} for kind, part in sudden.evaluate().items()}
     if lab_action == "gone":
         from . import gone
         return gone.build()
