@@ -25,6 +25,7 @@ A rating needs part 1 to pass, and must then show rates counted on these days. A
 its step passes. If part 1 fails, these stocks stay unrated. Nothing is tuned, and no other limit is tried.
 Thin stocks that did not take off that day stay unrated either way: they are not tested here.
 """
+import json
 from concurrent.futures import ProcessPoolExecutor
 from multiprocessing import get_context
 from pathlib import Path
@@ -37,6 +38,8 @@ from . import events, filings, market, model
 from .gone import FULL_DIR
 from .higher import HIGH, LOW, SWINGS, named, steps_table
 
+REFERENCE = Path(__file__).parents[1] / "check_reference_sudden.json"
+JUMP = .2  # The page's "jumped in one day" sign.
 LAST = "2026-10-30"
 RANGES = ("low", "dear")
 LEVELS = (0, .2, .3, .5)  # Where the page's four levels begin.
@@ -100,4 +103,36 @@ def evaluate(folder=FULL_DIR):
         parts = {kind: pool.submit(_judge, path, kind) for kind in RANGES}
         result = {kind: part.result() for kind, part in parts.items()}
     save_json(Path(folder) / "sudden.json", result)
+    return result
+
+
+def _counts(days, tested):
+    from ..check import ESTIMATES, _rate, steps
+    if not all(rate["passed"] for name, rate in tested["steps"].items() if name == "jump 0.2") or not tested["model_passed"]:
+        raise ValueError("Only what passed the test may be shown")
+    passed = {}
+    for name, rate in tested["steps"].items():
+        passed.setdefault(name.split()[0], []).append(rate["passed"])
+    reached = steps(days)
+    bins, level, jumped = np.digitize(days.boosted, ESTIMATES[1:-1]), np.digitize(days.boosted, LEVELS[1:]), days["return"].ge(JUMP)
+    result = {"all": _rate(days), "estimates": [_rate(days[bins == i]) for i in range(len(ESTIMATES) - 1)],
+              # The model gives a calm stock that jumps too low an estimate, so jumps have their own counts, by the page's levels.
+              "jumped": [_rate(days[jumped & (level == i)]) for i in range(len(LEVELS))],
+              "signs": {name: [_rate(days[reached[name] == n]) if fine else None for n, fine in enumerate(steps_, 1)] for name, steps_ in passed.items()}}
+    if min(r["stocks"] for r in result["estimates"] + result["jumped"]) < filings.STOCKS:
+        raise ValueError("Too few stocks in a group to show its rate")
+    return result
+
+
+def count(folder=FULL_DIR, path=REFERENCE):
+    """The numbers the page quotes for these stocks, on days the model had not seen."""
+    folder = Path(folder)
+    tested = json.loads((folder / "sudden.json").read_text(encoding="utf-8"))
+    days = pd.read_parquet(folder / "sudden_days.parquet", filters=[("sudden", "==", True)])
+    result = {}
+    for kind in RANGES:
+        guesses = pd.read_parquet(folder / f"sudden_{kind}.parquet", columns=["session", "ticker", "boosted"])
+        own = days[days.range.eq(kind)].merge(guesses, on=["session", "ticker"], validate="one_to_one")
+        result |= {"first": str(own.session.min().date()), "last": str(own.session.max().date()), kind: _counts(own, tested[kind])}
+    save_json(path, result)
     return result

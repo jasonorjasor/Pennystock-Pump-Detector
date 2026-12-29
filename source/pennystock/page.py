@@ -15,7 +15,7 @@ import pandas as pd
 from . import background, check, reports, sec
 from .calendar import completed_session, sessions_between
 from .discovery import read_registry
-from .lab import forward, higher, market
+from .lab import forward, higher, market, sudden
 from .storage import DEFAULT_WORKSPACE, ROOT, atomic_text, writer_lock
 from .tracker import halts
 
@@ -30,11 +30,11 @@ REASONS = {"price": "costs more than this check covers. It was only tested on st
 def _slim(result):
     """One stock as the page reads it."""
     kept = {k: result[k] for k in ("company", "state", "level", "session", "missing") if result.get(k) not in (None, [])}
-    kept |= {k: result[k] for k in ("cik", "year", "reported", "similar_past", "dear", "caution") if k in result} | ({"merged": True} if result.get("merged") else {})
+    kept |= {k: result[k] for k in ("cik", "year", "reported", "similar_past", "dear", "caution", "sudden", "jumped") if k in result} | ({"merged": True} if result.get("merged") else {})
     kept["message"] = check.message(result)
     if result["similar"]:
         kept |= {"fell": result["similar"]["fell"], "higher": result["similar"]["higher"]}
-    kept["signs"] = [{"text": s["text"], "fell": s["fell"], "usual": s.get("others_fell", result["usual"])}
+    kept["signs"] = [{"text": s["text"]} | ({"fell": s["fell"], "usual": s.get("others_fell", result["usual"])} if "fell" in s else {})
                      | {k: s[k] for k in ("against", "note") if k in s}
                      | ({"pitch": True} if s["sign"] in check.PITCH else {}) for s in result["signs"]]
     return kept
@@ -57,6 +57,21 @@ def above_five():
     """The usual rate for stocks from $5 to $20, and what it was counted on."""
     past = check.reference(higher.REFERENCE)
     return {"usual": past["all"]["fell"]} | {k: past["all"][k] for k in ("days", "stocks")} | {k: past[k] for k in ("first", "last")}
+
+
+def suddenly():
+    """The same for normally quiet stocks on the day they got busy, in both price ranges."""
+    past = check.reference(sudden.REFERENCE)
+    return {k: past[k] for k in ("first", "last")} | {kind: {"usual": past[kind]["all"]["fell"]} | {k: past[kind]["all"][k] for k in ("days", "stocks")} for kind in sudden.RANGES}
+
+
+def rising(found, session):
+    """The riskiest stocks that went up lately. One that already crashed is no use to somebody about to buy."""
+    def up(stock):
+        names = {s["sign"] for s in stock["signs"]}
+        return bool(names & check.PITCH) and "crash" not in names
+    worst = {t: r["similar"]["fell"] for t, r in found.items() if r["state"] == "checked" and r["session"] >= session and r["similar"] and up(r) and r["similar"]["fell"] >= .5}
+    return sorted(worst, key=lambda t: (-worst[t], -found[t].get("estimate", 0), t))[:6]
 
 
 def widen(bars, names, day, workspace=DEFAULT_WORKSPACE, fetch=market.fetch_bars):
@@ -93,10 +108,9 @@ def save(bars, names, model, state, folder=RATINGS, now=None, filed=None, year=N
     if not dates:
         raise RuntimeError("No prices arrived, so nothing was changed. Yahoo may be limiting downloads; try again in an hour.")
     usual_day = max(set(dates), key=lambda d: (dates.count(d), d))
-    current = {t: r["estimate"] for t, r in found.items() if "estimate" in r and r["session"] >= usual_day}
     ratings = {"session": usual_day, "usual": past["all"]["fell"], "rated": sum(r["state"] == "checked" for r in stocks.values()),
                "past": {k: past["all"][k] for k in ("days", "stocks")} | {k: past[k] for k in ("first", "last")},
-               "dear": above_five(), "doubling": past["doubling"], "riskiest": sorted(current, key=current.get, reverse=True)[:6],
+               "dear": above_five(), "sudden": suddenly(), "doubling": past["doubling"], "riskiest": rising(found, usual_day),
                "filings_through": filed["through"] if filed else None,
                "reports_through": reported["through"] if reported else None,
                "halts": None if stopped is None else {"checked": pd.Timestamp(now or pd.Timestamp.now("UTC")).isoformat(timespec="minutes"), "stopped": stopped},

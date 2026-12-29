@@ -14,7 +14,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "source"))
 from pennystock import background, check, cli, online, page, reports, shareable, tracker
-from pennystock.lab import higher
+from pennystock.lab import higher, sudden
 
 
 SAID = "AA costs more than $20. This check was not tested on stocks like that, so it gives no rating."
@@ -85,6 +85,20 @@ class OnlineTests(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         online.export(self.root / "never", **self.places)
 
+    def test_a_suddenly_busy_stock_quotes_only_counts_from_such_days(self):
+        busy, cheap = check.reference(sudden.REFERENCE), check.reference()["signs"]["jump"][0]["fell"]
+        low, dear = (busy[kind]["signs"]["jump"][0]["fell"] for kind in ("low", "dear"))
+        for fell, more, fits in ((low, {"sudden": True, "jumped": True}, True), (dear, {"sudden": True, "dear": True}, True),
+                                 (dear, {"sudden": True}, False), (cheap, {"sudden": True}, False), (low, {}, False)):
+            self.write(sign={"fell": fell, "usual": fell}, **more)
+            with self.subTest(more, fell=fell):
+                if fits:
+                    online.export(self.root / "busy", **self.places)
+                    shutil.rmtree(self.root / "busy")
+                else:
+                    with self.assertRaises(ValueError):
+                        online.export(self.root / "never", **self.places)
+
     def test_company_names_come_from_the_exchanges(self):
         self.write(company="AA Company $0.43", top={"others": {"GONE": ["0.43 Inc.", "gone"]}})
         online.export(self.root / "out", **self.places)
@@ -100,7 +114,7 @@ class OnlineTests(unittest.TestCase):
         """Or a new wording would stop the daily update."""
         month, said = pd.Timestamp("2026-06-30"), []
         for name, (_, edges, words) in check.SIGNS.items():
-            values = [-.5, -.004] if name == "price" else [*edges, 1, 1.2] if name == "crash" else [*edges, 1, 12.5, 1234.5]
+            values = [-.5, -.004] if name == "price" else [*edges, .999, 1] if name == "crash" else [*edges, 1, 12.5, 1234.5]
             said += [words(v) for v in values if v <= {"crash": 1, "swings": 12.5}.get(name, v)]
         said += [words.format("December 5") for words in check.FILED.values()]
         for lost in (.9, .985, .999):
@@ -118,6 +132,7 @@ class OnlineTests(unittest.TestCase):
         results = [base | {"state": s} for s in ("no_prices", "too_little_history", "old_prices", "checked")]
         results += [base | {"state": "not_covered", "reason": r} for r in check.OUTSIDE]
         results += [base | {"state": "checked", "signs": [{"fell": .5}]}] + [base | {"state": "checked", "similar": {"fell": 1.0}, "similar_past": n} for n in (0, 1, 2)]
+        results += [r | {"sudden": True, "jumped": True} for r in results]
         results += [r | {"dear": True} for r in results]
         for result in results:
             self.write(message=check.message(result))

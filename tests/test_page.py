@@ -57,10 +57,19 @@ class PageTests(unittest.TestCase):
             checked += saved["state"] == "checked"
         self.assertEqual(ratings["rated"], checked)
         self.assertGreater(checked, 10)
-        self.assertEqual(len(ratings["riskiest"]), 6)
+        for ticker in ratings["riskiest"]:
+            stock = ratings["stocks"][ticker]
+            self.assertTrue(any(s.get("pitch") for s in stock["signs"]) and stock["fell"] >= .5)
         self.assertTrue(any(s["usual"] != ratings["usual"] for s in ratings["stocks"]["T03"]["signs"]))
         self.assertTrue(all(s.get("year") for s in ratings["stocks"].values() if s["state"] == "checked"))
         self.assertEqual(chart["sessions"][-1], ratings["session"])
+
+    def test_the_risky_list_holds_stocks_that_went_up_not_ones_that_already_crashed(self):
+        def stock(fell, *signs, session="2025-09-26", estimate=.6):
+            return {"state": "checked", "session": session, "similar": {"fell": fell}, "estimate": estimate, "signs": [{"sign": s} for s in signs]}
+        found = {"CRASHED": stock(.81, "crash", "jump"), "SWINGS": stock(.8, "swings"), "UP": stock(.7, "jump"), "HIGHER": stock(.8, "run_up", "volume"),
+                 "MILD": stock(.4, "jump"), "OLD": stock(.8, "jump", session="2025-09-25"), "THIN": {"state": "not_covered", "session": "2025-09-26", "similar": None, "signs": [{"sign": "jump"}]}}
+        self.assertEqual(page.rising(found, "2025-09-26"), ["HIGHER", "UP"])
 
     def test_filings_reach_the_page_and_unchecked_stocks_have_no_company_number(self):
         filed = {"through": "2025-09-25", "stocks": {t: {"cik": 7} for t in NAMES[:20]} | {"T03": {"cik": 9, "late": "2025-09-02"}}}
@@ -111,7 +120,7 @@ class PageTests(unittest.TestCase):
         real, demo = self.save("shape", filed=filed, year=self.long, stopped=stopped, reported={"through": "2025-06-30", "stocks": {t: {} for t in NAMES}}), [json.loads((page.DEMO / name).read_text(encoding="utf-8")) for name in page.FILES]
         self.assertEqual(set(demo[0]), set(real[0]) | {"demo"})
         self.assertEqual(set(demo[1]), set(real[1]))
-        allowed = {k for s in real[0]["stocks"].values() for k in s} | {"missing", "dear", "caution"}
+        allowed = {k for s in real[0]["stocks"].values() for k in s} | {"missing", "dear", "caution", "sudden", "jumped"}
         for ticker, stock in demo[0]["stocks"].items():
             self.assertLessEqual(set(stock), allowed)
             self.assertEqual(len(demo[1]["closes"][ticker]), len(demo[1]["sessions"]))

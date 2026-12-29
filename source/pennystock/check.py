@@ -15,7 +15,7 @@ import pandas as pd
 
 from . import background, doubling, reports, sec
 from .calendar import completed_session, sessions_between
-from .lab import MARKET_DIR, events, forward, higher, market
+from .lab import MARKET_DIR, events, forward, higher, market, sudden
 from .pipeline import validate_ticker
 from .storage import DEFAULT_WORKSPACE, save_json
 
@@ -43,7 +43,7 @@ SIGNS = {
     "jump": (lambda r: r["return"], [.2], lambda v: f"Jumped {v:.0%} in one day"),
     "volume": (lambda r: r.vol_ratio, [5, 10], lambda v: f"Trading volume is {v:,.0f} times normal"),
     "swings": (lambda r: r.prior_volatility, [.08, .15], lambda v: f"Wild price swings, around {v:.0%} a day"),
-    "crash": (lambda r: -r.return_20d, [.3, .5], lambda v: f"Lost {v:.0%} of its value in about a month"),
+    "crash": (lambda r: -r.return_20d, [.3, .5], lambda v: f"Lost {background._share(v)} of its value in about a month"),
     "split": (lambda r: r.recent_reverse_split, [1], lambda v: "Merged its shares recently (a reverse split), which lifts the price on paper only"),
     "price": (lambda r: -r.price, [-.5], lambda v: f"Costs 50 cents a share or less (${-v:.2f})"),
 }
@@ -148,8 +148,9 @@ def check_many(tickers, bars, model=None, listed=None, now=None, filed=None, yea
     `year` holds a year of prices. Stocks marked `year` in the answer had that year looked at.
     `reported` is what `reports.recent` returns. Stocks marked `reported` had recent numbers.
     `second` is the model for stocks above $5, which are marked `dear`.
+    A normally quiet stock that suddenly trades heavily is marked `sudden` and has its own counts (`lab/sudden.py`).
     """
-    usual_past, dear_past, day = reference(), reference(higher.REFERENCE), completed_session(now=now)
+    usual_past, dear_past, busy_past, day = reference(), reference(higher.REFERENCE), reference(sudden.REFERENCE), completed_session(now=now)
     found = {}
     for ticker in tickers:
         listing = (listed or {}).get(ticker)
@@ -167,7 +168,7 @@ def check_many(tickers, bars, model=None, listed=None, now=None, filed=None, yea
             merged = bool(shown["Stock Splits"].iloc[1:].between(0, 1, inclusive="neither").any())
             # Yahoo repeats the last price on days without a trade, such as every day of a halt.
             found[ticker] |= {"closes": shown.loc[shown.Volume > 0, ["date", "Close"]].reset_index(drop=True), "merged": merged, "state": "too_little_history"}
-    rows, _ = events.panel(bars, max_price=np.inf, min_dollar_volume=0)
+    rows, m = events.panel(bars, max_price=np.inf, min_dollar_volume=0)
     last = rows[rows.ticker.isin(found)].groupby("ticker").tail(1).set_index("ticker", drop=False)
     if last.empty:
         return found
@@ -177,16 +178,25 @@ def check_many(tickers, bars, model=None, listed=None, now=None, filed=None, yea
         estimates |= forward._rank_columns(dear, second).boosted.to_dict()
     for ticker in dear.index:
         found[ticker] |= {"dear": True, "usual": dear_past["all"]["fell"]}
+    today = (m["Close"] * m["Volume"]).to_numpy()[m["Close"].index.get_indexer(last.session), m["Close"].columns.get_indexer(last.series)]
+    awake = last.index[last.dollar_volume.lt(events.MIN_DOLLAR_VOLUME) & (today >= events.MIN_DOLLAR_VOLUME) & last.price.le(higher.HIGH)
+                       & (last.price.le(higher.LOW) | last.prior_volatility.ge(higher.SWINGS)) & np.array([found[t]["on_exchange"] is not False for t in last.index])
+                       & np.array([len(sessions_between(s, day)) - 1 <= OLDEST for s in last.session])]
+    pasts = {t: dear_past if t in dear.index else usual_past for t in last.index} | {t: busy_past["dear" if t in dear.index else "low"] for t in awake}
+    for ticker in awake:
+        found[ticker] |= {"sudden": True, "usual": pasts[ticker]["all"]["fell"]}
     histories = background.signs(last, year, day) if year is not None else {}
     for name, reached in steps(last).items():
         measure, _, words = SIGNS[name]
         for ticker, value, step in zip(last.index, measure(last), reached):
             if step:
-                found[ticker]["signs"].append({"sign": name, "text": words(float(value))} | (dear_past if ticker in dear.index else usual_past)["signs"][name][step - 1])
+                # A sign that was not tested, or did not pass, on days like this one is named without a rate.
+                rate = pasts[ticker]["signs"].get(name)
+                found[ticker]["signs"].append({"sign": name, "text": words(float(value))} | (rate[step - 1] or {} if rate else {}))
     for ticker, session, price, dollars, swings in zip(last.index, last.session, last.price, last.dollar_volume, last.prior_volatility):
         result, listing = found[ticker], (listed or {}).get(ticker)
         above = ticker in dear.index
-        past = dear_past if above else usual_past
+        past, busy = dear_past if above else usual_past, ticker in awake
         behind = sessions_between(session, day)[1:]
         result |= {"session": str(session.date()), "price": float(price), "missing": [str(d.date()) for d in behind]}
         if len(behind) > OLDEST:
@@ -202,8 +212,11 @@ def check_many(tickers, bars, model=None, listed=None, now=None, filed=None, yea
         if not above and listing and listing["listing_deficiency"]:
             result["signs"].append({"sign": "listing", "text": "The exchange lists it as not meeting its rules", "against": AGAINST["listing"]} | past["listing"])
         result["signs"] += older_signs
-        result["signs"].sort(key=lambda s: -s["fell"])
-        reason = "price" if price > higher.HIGH else "volume" if dollars < events.MIN_DOLLAR_VOLUME else \
+        if busy:
+            # Only the price signs were tested on such days.
+            result["signs"] = [s if s["sign"] in SIGNS else {k: s[k] for k in ("sign", "text")} for s in result["signs"]]
+        result["signs"].sort(key=lambda s: -s.get("fell", 0))
+        reason = "price" if price > higher.HIGH else "volume" if dollars < events.MIN_DOLLAR_VOLUME and not busy else \
             "listing" if result["on_exchange"] is False else "still" if above and not swings >= higher.SWINGS else None
         if reason:
             result |= {"state": "not_covered", "reason": reason}
@@ -214,8 +227,13 @@ def check_many(tickers, bars, model=None, listed=None, now=None, filed=None, yea
         if ticker in estimates:
             result["estimate"] = judged = float(estimates[ticker])
             at = int(np.digitize(judged, ESTIMATES[1:-1]))
-            result["similar"] = past["estimates"][at]
-            if held := min(_how_many({s["sign"] for s in older_signs}), 2):
+            result["similar"] = pasts[ticker]["estimates"][at]
+            if busy:
+                counted = pasts[ticker]["jumped"][int(np.digitize(judged, sudden.LEVELS[1:]))]
+                if any(s["sign"] == "jump" for s in result["signs"]) and counted["fell"] > result["similar"]["fell"]:
+                    result |= {"similar": counted, "jumped": True}
+                    judged = max(judged, counted["fell"])
+            elif held := min(_how_many({s["sign"] for s in older_signs}), 2):
                 counted = past["background"]["estimates"][held - 1][at]
                 # Among the riskiest stocks the past adds nothing, and a warning must never lower a count.
                 if counted["fell"] > result["similar"]["fell"]:
@@ -223,7 +241,7 @@ def check_many(tickers, bars, model=None, listed=None, now=None, filed=None, yea
                 judged = max(judged, counted["fell"])
         else:
             # Without the model, the strongest single sign decides.
-            judged = max((s["fell"] for s in result["signs"]), default=0)
+            judged = max((s.get("fell", 0) for s in result["signs"]), default=0)
         level = next(words for floor, words in LEVELS if judged >= floor)
         result["level"] = "Some warning signs" if level == LEVELS[-1][1] and result["signs"] else level
     return found
@@ -263,13 +281,17 @@ def message(result):
     if result["state"] == "not_covered":
         return f"{name} {OUTSIDE[result['reason']]}. This check was not tested on stocks like that, so it gives no rating."
     kind = "stocks from $5 to $20" if result.get("dear") else "penny stocks"
+    if result.get("sudden"):
+        kind = f"quiet {kind} that suddenly got busy"
     overall = f"For {kind} overall it is {result['usual']:.0%}."
     if result["similar"]:
         also = {0: "", 1: " and had a warning in their past or filings", 2: " and had two or more warnings in their past or filings"}[result.get("similar_past", 0)]
         if result.get("dear"):
             also = also.replace(" or filings", "")
+        if result.get("jumped"):
+            also = " and had just jumped"
         return f"Stocks that looked like {name}{also} fell sharply {result['similar']['fell']:.0%} of the time. {overall}"
-    if result["signs"]:
+    if result["signs"] and "fell" in result["signs"][0]:
         return f"Its strongest sign was followed by a sharp fall {result['signs'][0]['fell']:.0%} of the time. {overall}"
     return f"{kind[0].upper()}{kind[1:]} overall still fell sharply {result['usual']:.0%} of the time."
 
@@ -285,15 +307,17 @@ def text(result):
     if "caution" in result:
         lines.append(result["caution"])
     rated = result["state"] == "checked"
-    lines += [f"  - {s['text']}." + (f" Fell sharply after this: {s['fell']:.0%}" if rated else "") for s in result["signs"]]
+    lines += [f"  - {s['text']}." + (f" Fell sharply after this: {s['fell']:.0%}" if rated and "fell" in s else "") for s in result["signs"]]
     if result.get("missing"):
         lines.append(f"No complete prices yet for: {', '.join(result['missing'])}")
-    if rated and result.get("dear"):
+    if rated and result.get("sudden"):
+        lines.append("It is normally quiet. Its past, filings and reports did not change the rating, because they were not tested on days like this.")
+    elif rated and result.get("dear"):
         lines.append("Its SEC filings and reports were not used, because those signs were only tested on stocks at $5 or less.")
     elif rated and "cik" not in result:
         lines.append("Its SEC filings were not checked.")
     if rated and "year" not in result:
         lines.append("Its past year was not checked.")
-    if rated and not result.get("dear") and "reported" not in result:
+    if rated and not result.get("dear") and not result.get("sudden") and "reported" not in result:
         lines.append("No recent numbers for its cash or share count.")
     return "\n".join([*lines, "This is not financial advice, and no warning signs does not mean safe."])

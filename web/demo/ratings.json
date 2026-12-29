@@ -2,13 +2,8 @@
   "demo": true,
   "session": "2026-12-18",
   "usual": 0.2056,
-  "rated": 5,
-  "past": {
-    "days": 272034,
-    "stocks": 1954,
-    "first": "2025-07-01",
-    "last": "2026-12-08"
-  },
+  "rated": 6,
+  "past": { "days": 272034, "stocks": 1954, "first": "2025-07-01", "last": "2026-12-08" },
   "doubling": {
     "stocks": 222,
     "fewest": 208,
@@ -24,17 +19,12 @@
     "buys": 5,
     "runs_lost": 0.829
   },
-  "riskiest": ["DEMOA", "DEMOC"],
+  "riskiest": ["DEMOA"],
   "filings_through": "2026-12-17",
   "reports_through": "2026-09-30",
   "halts": {
     "checked": "2026-12-18T21:52+00:00",
-    "stopped": {
-      "DEMOG": {
-        "since": "2026-12-03",
-        "why": "the SEC suspended trading in it"
-      }
-    }
+    "stopped": { "DEMOG": { "since": "2026-12-03", "why": "the SEC suspended trading in it" } }
   },
   "stocks": {
     "DEMOA": {
@@ -43,17 +33,8 @@
       "session": "2026-12-18",
       "message": "Stocks that looked like DEMOA fell sharply 81% of the time. For penny stocks overall it is 21%.",
       "signs": [
-        {
-          "text": "Already up 172% in six trading days",
-          "fell": 0.7116,
-          "usual": 0.2056,
-          "pitch": true
-        },
-        {
-          "text": "Trading volume is 14 times normal",
-          "fell": 0.4939,
-          "usual": 0.2056
-        }
+        { "text": "Already up 172% in six trading days", "fell": 0.7116, "usual": 0.2056, "pitch": true },
+        { "text": "Trading volume is 14 times normal", "fell": 0.4939, "usual": 0.2056 }
       ],
       "level": "Very high risk",
       "fell": 0.8098,
@@ -87,11 +68,7 @@
           "usual": 0.2922,
           "against": "other stocks in the same months"
         },
-        {
-          "text": "Lost 63% of its value in about a month",
-          "fell": 0.4945,
-          "usual": 0.2056
-        },
+        { "text": "Lost 63% of its value in about a month", "fell": 0.4945, "usual": 0.2056 },
         {
           "text": "Lost 94% of its value in a year",
           "fell": 0.4891,
@@ -199,20 +176,36 @@
           "note": "Signs from its past and its filings mark a riskier kind of stock, not a fall about to happen."
         }
       ]
+    },
+    "DEMOI": {
+      "company": "Example Harbor Co. - Common Stock",
+      "state": "checked",
+      "level": "High risk",
+      "session": "2026-12-18",
+      "cik": 0,
+      "year": true,
+      "sudden": true,
+      "jumped": true,
+      "message": "Stocks that looked like DEMOI and had just jumped fell sharply 41% of the time. For quiet penny stocks that suddenly got busy overall it is 33%.",
+      "fell": 0.407,
+      "higher": 0.3605,
+      "signs": [
+        { "text": "Jumped 64% in one day", "fell": 0.6095, "usual": 0.3319, "pitch": true },
+        { "text": "Trading volume is 310 times normal", "fell": 0.4852, "usual": 0.3319 },
+        { "text": "Already doubled within days once, in May 2026" }
+      ]
     }
   },
-  "others": {
-    "DEMOE": ["Example Bank Corporation - Common Stock", "price"]
-  },
+  "others": { "DEMOE": ["Example Bank Corporation - Common Stock", "price"] },
   "reasons": {
     "price": "costs more than this check covers. It was only tested on stocks at $20 or less, so it gives no rating.",
     "gone": "is no longer in the lists of U.S. exchange stocks. It may have been delisted, or changed its symbol."
   },
-  "dear": {
-    "usual": 0.0913,
-    "days": 405559,
-    "stocks": 2686,
+  "dear": { "usual": 0.0913, "days": 405559, "stocks": 2686, "first": "2025-07-01", "last": "2026-12-08" },
+  "sudden": {
     "first": "2025-07-01",
-    "last": "2026-12-08"
+    "last": "2026-10-30",
+    "low": { "usual": 0.3319, "days": 41169, "stocks": 1446 },
+    "dear": { "usual": 0.2192, "days": 11038, "stocks": 782 }
   }
 }

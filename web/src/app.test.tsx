@@ -12,6 +12,12 @@ const ratings: Ratings = {
   usual: 0.2056,
   rated: 3,
   dear: { usual: 0.0909, days: 405559, stocks: 2686, first: "2025-07-01", last: "2026-12-08" },
+  sudden: {
+    first: "2025-07-01",
+    last: "2026-10-30",
+    low: { usual: 0.3319, days: 41169, stocks: 1446 },
+    dear: { usual: 0.2192, days: 11038, stocks: 782 },
+  },
   doubling: {
     stocks: 222,
     fewest: 208,
@@ -119,6 +125,22 @@ const ratings: Ratings = {
       caution: "This is a new stock.",
       signs: [{ text: "Only started trading in September 2026", fell: 0.127, usual: 0.068 }],
     },
+    WOKE: {
+      company: "Woken Corp. - Common Stock",
+      state: "checked",
+      level: "High risk",
+      session: "2026-12-22",
+      message: "",
+      fell: 0.407,
+      higher: 0.36,
+      cik: 7,
+      sudden: true,
+      jumped: true,
+      signs: [
+        { text: "Jumped 147% in one day", fell: 0.6095, usual: 0.3319, pitch: true },
+        { text: "Lost 97% of its value in a year" },
+      ],
+    },
     THIN: {
       company: "Thin Corp.",
       state: "not_covered",
@@ -159,9 +181,22 @@ afterEach(() => {
 
 async function search(typed: string) {
   render(<App />);
-  await screen.findByText(/Riskiest at the last close/);
+  await screen.findByText(/Just went up, and riskiest/);
   await userEvent.type(screen.getByLabelText("What did they tell you to buy?"), `${typed}{Enter}`);
 }
+
+test("a quiet stock that got busy is compared with others like it, and untested signs get no number", async () => {
+  await search("WOKE");
+  await screen.findByRole("heading", { level: 1, name: "41 of 100 stocks like WOKE soon fell sharply." });
+  screen.getByText(/For quiet penny stocks that suddenly got busy overall it is 33 of 100/);
+  screen.getByText(/normally trades less than \$250,000 a day, but not on Tuesday, December 22/);
+  screen.getByText(/and jumped 20% or more/);
+  const untested = screen.getByRole("heading", { name: "Also true, but not tested on days like this" });
+  const list = within(untested.parentElement as HTMLElement).getByRole("list");
+  expect(list.textContent).toBe("Lost 97% of its value in a year");
+  expect(document.body.textContent).not.toContain("NaN");
+  screen.getByText(/Its past, SEC filings and reports did not change this rating/);
+});
 
 test("a risky stock shows its rating, the comparison and each sign's own record", async () => {
   await search("$pump");

@@ -60,6 +60,7 @@ const SCREENS = {
   "a stock with report signs": ["/?stock=DEMOF", /of 100 stocks like DEMOF soon fell sharply/],
   "a stopped stock": ["/?stock=DEMOG", "Trading in DEMOG is stopped."],
   "a new stock over $5": ["/?stock=DEMOH", "DEMOH is new, so be extra careful."],
+  "a quiet stock that got busy": ["/?stock=DEMOI", /of 100 stocks like DEMOI soon fell sharply/],
   "a stock over $20": ["/?stock=DEMOE", "We can't rate DEMOE."],
   "an unknown name": ["/?stock=ZZZZ", "No ticker called “ZZZZ”"],
 } as const;
@@ -86,6 +87,47 @@ test("a search can be typed, shared by its address, and undone with the back but
   await expect(page).toHaveTitle("DEMOA: Very high risk");
   await page.goBack();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("You are not early.");
+});
+
+test("all three notes on the front page fit, and no arrow crosses another or runs through words", async ({
+  page,
+}) => {
+  // Five tickers, as on a real day, take two lines on a phone and leave less room.
+  await page.route("**/data/ratings.json", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      json: { ...(await response.json()), riskiest: ["DEMOA", "DEMOB", "DEMOC", "DEMOF", "DEMOH"] },
+    });
+  });
+  for (const width of [360, 375, 390, 412, 430, 768, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/");
+    await expect(page.locator(".home .note"), `${width} wide`).toHaveCount(3);
+    const bad = await page.evaluate(() => {
+      const notes = [...document.querySelectorAll(".home .note")];
+      const points = notes.map((note) => {
+        const arrow = note.querySelector("path") as SVGPathElement;
+        const curve = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        // The curve alone, without the two strokes of its head.
+        curve.setAttribute("d", `M${arrow.getAttribute("d")?.split("M")[1]}`);
+        return Array.from({ length: 101 }, (_, i) =>
+          curve.getPointAtLength((curve.getTotalLength() * i) / 100),
+        );
+      });
+      const boxes = notes.map((note) => (note.querySelector("text") as SVGTextElement).getBBox());
+      return points.flatMap((mine, a) =>
+        points.flatMap((other, b) => {
+          const words = boxes[b];
+          const inside = ({ x, y }: DOMPoint) =>
+            words && x > words.x && x < words.x + words.width && y > words.y && y < words.y + words.height;
+          const meets = ({ x, y }: DOMPoint) => other.some((p) => Math.hypot(p.x - x, p.y - y) < 4);
+          return a !== b && mine.some((at) => inside(at) || meets(at)) ? [`${a} and ${b}`] : [];
+        }),
+      );
+    });
+    expect(bad, `${width} wide`).toEqual([]);
+  }
 });
 
 test("the chart can be read with the keyboard", async ({ page }) => {

@@ -7,7 +7,7 @@ in `check_reference.json`, and company names are taken from the exchanges' own l
 import re
 
 from . import check, page
-from .lab import higher
+from .lab import higher, sudden
 from .tracker import halts
 
 MONTH = "(January|February|March|April|May|June|July|August|September|October|November|December)"
@@ -19,7 +19,7 @@ SIGNS = [re.compile(shape) for shape in (
     r"Jumped \d{1,3}(,?\d{3})*% in one day",
     r"Trading volume is \d{1,3}(,\d{3})* times normal",
     r"Wild price swings, around \d{1,4}% a day",
-    f"Lost {PART} of its value in about a month",
+    f"Lost {LOST} of its value in about a month",
     r"Merged its shares recently \(a reverse split\), which lifts the price on paper only",
     CHEAP,
     "The exchange lists it as not meeting its rules",
@@ -33,15 +33,15 @@ SIGNS = [re.compile(shape) for shape in (
 )]
 # The one sign that quotes a price. The price is dropped, and only from this exact sentence.
 QUOTED = re.compile(re.escape(CHEAP) + r" \(\$\d+\.\d\d\)")
-OVERALL = rf"For (penny stocks|stocks from \$5 to \$20) overall it is {PART}\."
+OVERALL = rf"For (penny stocks|stocks from \$5 to \$20|quiet (penny stocks|stocks from \$5 to \$20) that suddenly got busy) overall it is {PART}\."
 MESSAGES = [
     r"No prices found for {}\. Check the spelling\. It may also be delisted, or trade where Yahoo has no data\.",
     r"{} has too few complete trading days to judge\. Very new or rarely traded stocks deserve extra care\.",
     r"The last complete prices for {} are from 20\d\d-\d\d-\d\d\. It may be halted or delisted\.",
     *(f"{{}} {re.escape(why)}\\. This check was not tested on stocks like that, so it gives no rating\\." for why in check.OUTSIDE.values()),
-    rf"Stocks that looked like {{}}( and had (a warning|two or more warnings) in their past( or filings)?)? fell sharply {PART} of the time\. {OVERALL}",
+    rf"Stocks that looked like {{}}( and had (a warning|two or more warnings) in their past( or filings)?| and had just jumped)? fell sharply {PART} of the time\. {OVERALL}",
     rf"Its strongest sign was followed by a sharp fall {PART} of the time\. {OVERALL}",
-    rf"(Penny stocks|Stocks from \$5 to \$20) overall still fell sharply {PART} of the time\.",
+    rf"(Penny stocks|Stocks from \$5 to \$20|Quiet (penny stocks|stocks from \$5 to \$20) that suddenly got busy) overall still fell sharply {PART} of the time\.",
 ]
 DATE = re.compile(r"20\d\d-\d\d-\d\d")
 LEVELS = {words for _, words in check.LEVELS} | {"Some warning signs"}
@@ -84,6 +84,7 @@ def shareable(ratings, issuers):
         return lambda value: isinstance(value, float) and value in rates
     # Each price range may quote its own counts only.
     usual, dear = among({k: v for k, v in past.items() if k != "doubling"}), among(check.reference(higher.REFERENCE))
+    busy = {kind: among(check.reference(sudden.REFERENCE)[kind]) for kind in sudden.RANGES}
     stocks = {}
 
     def message(ticker):
@@ -91,7 +92,7 @@ def shareable(ratings, issuers):
     for ticker, stock in ratings["stocks"].items():
         if ticker not in issuers:
             raise ValueError(f"{ticker} is not in the exchanges' lists, so nothing was published")
-        rate = dear if stock.get("dear") else usual
+        rate = busy["dear" if stock.get("dear") else "low"] if stock.get("sudden") else dear if stock.get("dear") else usual
         sign_rules = {"text": lambda v: any(shape.fullmatch(v) for shape in SIGNS), "fell": rate, "usual": rate, "pitch": _yes,
                       "against": lambda v: v in check.AGAINST.values(), "note": lambda v: v == check.NOTE}
         signs = [sign | {"text": CHEAP if QUOTED.fullmatch(sign["text"]) else sign["text"]} for sign in stock["signs"]]
@@ -104,14 +105,14 @@ def shareable(ratings, issuers):
             "message": message(ticker),
             "session": _date, "missing": lambda v: all(map(_date, v)), "fell": rate, "higher": rate, "similar_past": lambda v: v in (1, 2),
             "cik": _whole, "year": _yes, "reported": _yes, "merged": _yes,
-            "dear": _yes, "caution": lambda v: v == check.CAUTION})
+            "dear": _yes, "sudden": _yes, "jumped": _yes, "caution": lambda v: v == check.CAUTION})
     if unknown := set(ratings.get("others", {})) - set(issuers):
         raise ValueError(f"{min(unknown)} is not in the exchanges' lists, so nothing was published")
     public = ratings | {"online": True, "stocks": stocks}
     if "others" in ratings:
         public["others"] = {ticker: [issuers[ticker], why] for ticker, (_, why) in ratings["others"].items()}
     _only("The ratings", public, {
-        "online": _yes, "stocks": lambda v: True, "session": _date, "usual": usual, "dear": lambda v: v == page.above_five(), "rated": _whole,
+        "online": _yes, "stocks": lambda v: True, "session": _date, "usual": usual, "dear": lambda v: v == page.above_five(), "sudden": lambda v: v == page.suddenly(), "rated": _whole,
         "past": lambda v: v == {k: past["all"][k] for k in ("days", "stocks")} | {k: past[k] for k in ("first", "last")},
         "doubling": lambda v: v == past["doubling"], "riskiest": lambda v: set(v) <= set(stocks),
         "filings_through": lambda v: v is None or _date(v), "reports_through": lambda v: v is None or _date(v),

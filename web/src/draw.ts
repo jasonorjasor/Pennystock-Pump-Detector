@@ -45,13 +45,20 @@ export function fit(values: Point[], words: Box, { height }: Size, floor = FLOOR
 
 const touches = (box: Box, { x, y }: Point, by = 0) =>
   x > box.left - by && x < box.right + by && y > box.top - by && y < box.bottom + by;
+/** Whether two straight lines cross, or an arrow runs through a box. */
+const side = (a: Point, b: Point, c: Point) =>
+  Math.sign((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x));
+export const cross = (a: Arrow, b: Arrow) =>
+  side(a.from, a.to, b.from) !== side(a.from, a.to, b.to) &&
+  side(b.from, b.to, a.from) !== side(b.from, b.to, a.to);
 const overlaps = (a: Box, b: Box, by: number) =>
   a.left < b.right + by && a.right > b.left - by && a.top < b.bottom + by && a.bottom > b.top - by;
 
-export interface Placed extends Box {
+export interface Arrow {
   from: Point;
   to: Point;
 }
+export interface Placed extends Box, Arrow {}
 
 /** Up and to the right first, then the other directions, straight below last. */
 const ABOVE = [-50, -25, 0, -130, -155, 180, -90, 40, 140, 90];
@@ -64,7 +71,7 @@ export function place(
   line: Point[],
   avoid: Box[],
   size: Size,
-  { ring = 0, below = false } = {},
+  { ring = 0, below = false, arrows = [] }: { ring?: number; below?: boolean; arrows?: Arrow[] } = {},
 ): Placed | undefined {
   for (const reach of [46, 70, 100, 140, 190])
     for (const degrees of below ? BELOW : ABOVE) {
@@ -93,6 +100,9 @@ export function place(
       const to = { x: target.x + (from.x - target.x) * gap, y: target.y + (from.y - target.y) * gap };
       // Its tip is next to the line on purpose. The rest of the arrow must not run into it.
       const shaft = trace([from, to]).filter((at) => Math.hypot(at.x - to.x, at.y - to.y) > 18);
+      // Nor cross another arrow, or run through words already written.
+      if (arrows.some((other) => cross({ from, to }, other))) continue;
+      if (shaft.some((at) => avoid.some((other) => touches(other, at)))) continue;
       if (shaft.some((a) => line.some((b) => Math.hypot(a.x - b.x, a.y - b.y) < 9))) continue;
       return { ...box, from, to };
     }

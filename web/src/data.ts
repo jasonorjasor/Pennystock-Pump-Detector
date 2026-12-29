@@ -2,10 +2,10 @@
 
 export interface Sign {
   text: string;
-  /** Share of past days with this sign that were followed by a sharp fall. */
-  fell: number;
+  /** Share of past days with this sign that were followed by a sharp fall. Missing when it was not tested on such days. */
+  fell?: number;
   /** The same share for the stocks it is compared with. */
-  usual: number;
+  usual?: number;
   /** Who it is compared with, when that is not penny stocks overall. */
   against?: string;
   /** What the sign does and does not mean. */
@@ -33,6 +33,10 @@ export interface Stock {
   similar_past?: 1 | 2;
   /** Costs more than $5, so its counts come from stocks between $5 and $20. */
   dear?: boolean;
+  /** Normally trades little, but not on its last day. Its counts come from days like that. */
+  sudden?: boolean;
+  /** It also jumped that day, and its counts come from such jumps. */
+  jumped?: boolean;
   /** Why a low count means little for this one. */
   caution?: string;
   /** Shares were merged during the chart, so its older prices are not what people paid. */
@@ -75,8 +79,14 @@ export interface Ratings {
   rated: number;
   /** The same for stocks from $5 to $20. */
   dear: { usual: number; days: number; stocks: number; first: string; last: string };
+  /** The same for quiet stocks on the day they got busy, at $5 or less and above. */
+  sudden: Record<"low" | "dear", { usual: number; days: number; stocks: number }> & {
+    first: string;
+    last: string;
+  };
   doubling: Doubling;
   past: { days: number; stocks: number; first: string; last: string };
+  /** The riskiest stocks among those that went up lately. */
   riskiest: string[];
   /** Last date of the SEC filings used, or null when none were. */
   filings_through: string | null;

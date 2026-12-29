@@ -18,27 +18,31 @@ const BIG = 3;
 /** Signs come strongest first. A long list shrinks after the third, but no warning is ever hidden. */
 function Signs({ title, signs, rated }: { title: string; signs: Sign[]; rated: boolean }) {
   if (!signs.length) return null;
+  const counted = rated ? signs.filter((sign) => sign.fell !== undefined) : signs;
+  const untested = signs.filter((sign) => !counted.includes(sign));
   // One sign more is not worth a second list.
-  const big = signs.length > BIG + 1 ? signs.slice(0, BIG) : signs;
-  const small = signs.slice(big.length);
+  const big = counted.length > BIG + 1 ? counted.slice(0, BIG) : counted;
+  const small = counted.slice(big.length);
   return (
     <div className="signs">
       <h2>{title}</h2>
-      <ul>
-        {big.map((sign) => (
-          <li key={sign.text}>
-            <h3>{sign.text}</h3>
-            {rated && (
-              <p>
-                <b>{outOf100(sign.fell)} of 100</b>{" "}
-                {sign.against
-                  ? `fell sharply after this, against ${outOf100(sign.usual)} for ${sign.against}.`
-                  : `fell sharply after this. The usual is ${outOf100(sign.usual)}.`}
-              </p>
-            )}
-          </li>
-        ))}
-      </ul>
+      {big.length > 0 && (
+        <ul>
+          {big.map((sign) => (
+            <li key={sign.text}>
+              <h3>{sign.text}</h3>
+              {rated && (
+                <p>
+                  <b>{outOf100(sign.fell ?? 0)} of 100</b>{" "}
+                  {sign.against
+                    ? `fell sharply after this, against ${outOf100(sign.usual ?? 0)} for ${sign.against}.`
+                    : `fell sharply after this. The usual is ${outOf100(sign.usual ?? 0)}.`}
+                </p>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
       {small.length > 0 && (
         <div className="also">
           <h3>{rated ? "Also, with how often stocks fell sharply after" : "Also"}</h3>
@@ -48,9 +52,21 @@ function Signs({ title, signs, rated }: { title: string; signs: Sign[]; rated: b
                 <span>{sign.text}</span>
                 {rated && (
                   <span>
-                    <b>{outOf100(sign.fell)} of 100</b>, against {outOf100(sign.usual)}
+                    <b>{outOf100(sign.fell ?? 0)} of 100</b>, against {outOf100(sign.usual ?? 0)}
                   </span>
                 )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {untested.length > 0 && (
+        <div className="also">
+          <h3>Also true, but not tested on days like this</h3>
+          <ul>
+            {untested.map((sign) => (
+              <li key={sign.text}>
+                <span>{sign.text}</span>
               </li>
             ))}
           </ul>
@@ -89,17 +105,21 @@ function When({ stock, ratings }: { stock: Stock; ratings: Ratings }) {
       {stock.missing
         ? `Later prices were missing or incomplete (${stock.missing.map((d) => day(d, { weekday: undefined })).join(", ")}).`
         : "If it is moving today, that is not included."}{" "}
-      {stock.dear
-        ? "Its SEC filings and reports were not used, because those signs were only tested on stocks at $5 or less. "
-        : stock.cik !== undefined && filings
-          ? `Uses SEC filings through ${day(filings)}. `
-          : stock.state === "checked" && "Its SEC filings were not checked. "}
-      {stock.reported && ratings.reports_through
-        ? `Cash and share counts come from reports filed through ${day(ratings.reports_through, { weekday: undefined })}. `
-        : stock.state === "checked" &&
-          !stock.dear &&
-          "There are no recent numbers for its cash or share count. "}
-      {stock.state === "checked" && !stock.year && "Its past year was not checked. "}
+      {stock.sudden
+        ? "Its past, SEC filings and reports did not change this rating, because they were not tested on days like this. "
+        : stock.dear
+          ? "Its SEC filings and reports were not used, because those signs were only tested on stocks at $5 or less. "
+          : stock.cik !== undefined && filings
+            ? `Uses SEC filings through ${day(filings)}. `
+            : stock.state === "checked" && "Its SEC filings were not checked. "}
+      {stock.sudden
+        ? ""
+        : stock.reported && ratings.reports_through
+          ? `Cash and share counts come from reports filed through ${day(ratings.reports_through, { weekday: undefined })}. `
+          : stock.state === "checked" &&
+            !stock.dear &&
+            "There are no recent numbers for its cash or share count. "}
+      {stock.state === "checked" && !stock.sudden && !stock.year && "Its past year was not checked. "}
       {!ratings.halts && "Whether trading is stopped was not checked. "}
       {Boolean(stock.cik) && (
         <a href={`https://www.sec.gov/edgar/browse/?CIK=${stock.cik}`}>Read its SEC filings</a>
@@ -123,9 +143,15 @@ function headline(ticker: string, stock?: Stock) {
     : `${ticker} is ${(stock.level ?? "").toLowerCase()}.`;
 }
 
+function usualFor({ sudden, dear }: Stock, ratings: Ratings) {
+  if (sudden) return ratings.sudden[dear ? "dear" : "low"].usual;
+  return dear ? ratings.dear.usual : ratings.usual;
+}
+
 function Meaning({ stock, usual }: { stock: Stock; usual: number }) {
   const calm = stock.level === "No warning signs found";
-  const kind = stock.dear ? "stocks from $5 to $20" : "penny stocks";
+  const range = stock.dear ? "stocks from $5 to $20" : "penny stocks";
+  const kind = stock.sudden ? `quiet ${range} that suddenly got busy` : range;
   return (
     <>
       <p>
@@ -145,8 +171,15 @@ function Meaning({ stock, usual }: { stock: Stock; usual: number }) {
           {stock.dear ? "" : " or filings"}.
         </p>
       )}
+      {stock.sudden && stock.session && (
+        <p>
+          It normally trades less than $250,000 a day, but not on {day(stock.session)}. These counts come only
+          from days when a quiet stock got busy like that
+          {stock.jumped ? " and jumped 20% or more" : ""}.
+        </p>
+      )}
       {stock.caution && <p>{stock.caution}</p>}
-      {calm && (
+      {calm && !stock.sudden && (
         <p>
           It only means the recent price and volume look ordinary
           {stock.year || stock.cik !== undefined || stock.reported
@@ -241,9 +274,7 @@ export function Result({
           {found.ticker} {found.reason}
         </p>
       )}
-      {stock && checked && !halt && (
-        <Meaning stock={stock} usual={stock.dear ? ratings.dear.usual : ratings.usual} />
-      )}
+      {stock && checked && !halt && <Meaning stock={stock} usual={usualFor(stock, ratings)} />}
       {/* "It may be halted" adds nothing once that is known. */}
       {stock && (halt ? stock.state !== "old_prices" : !checked) && <p>{stock.message}</p>}
     </>

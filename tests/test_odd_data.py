@@ -103,7 +103,9 @@ class OddDataTests(unittest.TestCase):
             self.reached += result["state"] in ("checked", "not_covered")
             self.assertEqual(result["state"] == "checked", "level" in result)
             for sign in result["signs"]:
-                self.assertTrue(0 <= sign["fell"] <= 1)
+                # Only a stock that is normally quiet may have a sign without a number.
+                self.assertTrue("fell" in sign or result.get("sudden"))
+                self.assertTrue(0 <= sign.get("fell", 0) <= 1)
             if result["signs"] and result["state"] == "checked":
                 self.assertNotEqual(result["level"], "No warning signs found")
 

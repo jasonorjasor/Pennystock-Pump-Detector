@@ -92,7 +92,7 @@ export function App() {
           value={typed}
           onChange={(event) => setTyped(event.target.value)}
           list="options"
-          placeholder="Ticker or company"
+          placeholder="Ticker or name"
           maxLength={60}
           autoComplete="off"
           autoCapitalize="characters"
@@ -125,7 +125,7 @@ export function App() {
   );
   const riskiest = ratings && ratings.riskiest.length > 0 && (
     <p className="riskiest">
-      Riskiest at the last close:{" "}
+      Just went up, and riskiest:{" "}
       {ratings.riskiest.slice(0, 5).map((ticker) => (
         <button key={ticker} type="button" onClick={() => choose(ticker)}>
           {ticker}
@@ -230,6 +230,15 @@ export function App() {
               {ratings.dear.stocks.toLocaleString("en-US")} stocks. Sharp falls are less than half as common
               there. Only the price signs and two signs from the past year passed the same test, so their SEC
               filings and reports are not used.
+            </p>
+            <p>
+              <strong>Quiet stocks that suddenly get busy</strong> have their own counts too. They normally
+              trade less than $250,000 a day, and had a day with more. Of{" "}
+              {ratings.sudden.low.days.toLocaleString("en-US")} such days at $5 or less,{" "}
+              {outOf100(ratings.sudden.low.usual)} of 100 were followed by a sharp fall. From $5 to $20 it was{" "}
+              {outOf100(ratings.sudden.dear.usual)} of 100 of{" "}
+              {ratings.sudden.dear.days.toLocaleString("en-US")}. When one also jumped, only other jumps are
+              counted, because the model alone was too calm about them.
             </p>
             <p>
               <strong>Its SEC filings</strong> are checked for two papers that often came before sharp falls:

@@ -1,0 +1,307 @@
+{
+  "first": "2025-07-01",
+  "last": "2026-10-30",
+  "low": {
+    "all": {
+      "days": 41169,
+      "stocks": 1446,
+      "fell": 0.3319,
+      "higher": 0.3594
+    },
+    "estimates": [
+      {
+        "days": 4785,
+        "stocks": 631,
+        "fell": 0.0702,
+        "higher": 0.4408
+      },
+      {
+        "days": 9919,
+        "stocks": 1153,
+        "fell": 0.1803,
+        "higher": 0.3993
+      },
+      {
+        "days": 9245,
+        "stocks": 1216,
+        "fell": 0.2958,
+        "higher": 0.3672
+      },
+      {
+        "days": 6795,
+        "stocks": 1057,
+        "fell": 0.3968,
+        "higher": 0.3486
+      },
+      {
+        "days": 4383,
+        "stocks": 913,
+        "fell": 0.5058,
+        "higher": 0.3174
+      },
+      {
+        "days": 2933,
+        "stocks": 775,
+        "fell": 0.5721,
+        "higher": 0.2867
+      },
+      {
+        "days": 1993,
+        "stocks": 600,
+        "fell": 0.6663,
+        "higher": 0.2569
+      },
+      {
+        "days": 1116,
+        "stocks": 365,
+        "fell": 0.7957,
+        "higher": 0.1944
+      }
+    ],
+    "jumped": [
+      {
+        "days": 86,
+        "stocks": 84,
+        "fell": 0.407,
+        "higher": 0.3605
+      },
+      {
+        "days": 280,
+        "stocks": 243,
+        "fell": 0.4464,
+        "higher": 0.3321
+      },
+      {
+        "days": 894,
+        "stocks": 600,
+        "fell": 0.5492,
+        "higher": 0.2819
+      },
+      {
+        "days": 1557,
+        "stocks": 628,
+        "fell": 0.6846,
+        "higher": 0.2678
+      }
+    ],
+    "signs": {
+      "run_up": [
+        {
+          "days": 2790,
+          "stocks": 877,
+          "fell": 0.471,
+          "higher": 0.3183
+        },
+        {
+          "days": 1829,
+          "stocks": 607,
+          "fell": 0.6025,
+          "higher": 0.2881
+        },
+        {
+          "days": 982,
+          "stocks": 310,
+          "fell": 0.7006,
+          "higher": 0.2576
+        }
+      ],
+      "jump": [
+        {
+          "days": 2817,
+          "stocks": 951,
+          "fell": 0.6095,
+          "higher": 0.2815
+        }
+      ],
+      "volume": [
+        null,
+        {
+          "days": 5466,
+          "stocks": 1182,
+          "fell": 0.4852,
+          "higher": 0.3293
+        }
+      ],
+      "swings": [
+        {
+          "days": 8435,
+          "stocks": 922,
+          "fell": 0.4542,
+          "higher": 0.3346
+        },
+        {
+          "days": 3803,
+          "stocks": 491,
+          "fell": 0.6124,
+          "higher": 0.2501
+        }
+      ],
+      "crash": [
+        null,
+        {
+          "days": 2231,
+          "stocks": 452,
+          "fell": 0.6087,
+          "higher": 0.286
+        }
+      ],
+      "split": [
+        {
+          "days": 3678,
+          "stocks": 400,
+          "fell": 0.5158,
+          "higher": 0.2939
+        }
+      ]
+    }
+  },
+  "dear": {
+    "all": {
+      "days": 11038,
+      "stocks": 782,
+      "fell": 0.2192,
+      "higher": 0.4229
+    },
+    "estimates": [
+      {
+        "days": 4902,
+        "stocks": 403,
+        "fell": 0.0467,
+        "higher": 0.5037
+      },
+      {
+        "days": 2246,
+        "stocks": 389,
+        "fell": 0.1843,
+        "higher": 0.4159
+      },
+      {
+        "days": 1335,
+        "stocks": 357,
+        "fell": 0.2974,
+        "higher": 0.3993
+      },
+      {
+        "days": 871,
+        "stocks": 302,
+        "fell": 0.3812,
+        "higher": 0.3651
+      },
+      {
+        "days": 649,
+        "stocks": 251,
+        "fell": 0.473,
+        "higher": 0.3159
+      },
+      {
+        "days": 505,
+        "stocks": 209,
+        "fell": 0.6416,
+        "higher": 0.2455
+      },
+      {
+        "days": 390,
+        "stocks": 151,
+        "fell": 0.7718,
+        "higher": 0.159
+      },
+      {
+        "days": 140,
+        "stocks": 69,
+        "fell": 0.8286,
+        "higher": 0.1643
+      }
+    ],
+    "jumped": [
+      {
+        "days": 56,
+        "stocks": 54,
+        "fell": 0.3214,
+        "higher": 0.3929
+      },
+      {
+        "days": 74,
+        "stocks": 66,
+        "fell": 0.5,
+        "higher": 0.3378
+      },
+      {
+        "days": 206,
+        "stocks": 154,
+        "fell": 0.5777,
+        "higher": 0.2864
+      },
+      {
+        "days": 310,
+        "stocks": 190,
+        "fell": 0.7419,
+        "higher": 0.229
+      }
+    ],
+    "signs": {
+      "run_up": [
+        {
+          "days": 636,
+          "stocks": 273,
+          "fell": 0.3789,
+          "higher": 0.3601
+        },
+        {
+          "days": 503,
+          "stocks": 206,
+          "fell": 0.6024,
+          "higher": 0.2465
+        },
+        {
+          "days": 495,
+          "stocks": 162,
+          "fell": 0.7535,
+          "higher": 0.1899
+        }
+      ],
+      "jump": [
+        {
+          "days": 646,
+          "stocks": 359,
+          "fell": 0.6254,
+          "higher": 0.274
+        }
+      ],
+      "volume": [
+        null,
+        {
+          "days": 714,
+          "stocks": 407,
+          "fell": 0.4594,
+          "higher": 0.3403
+        }
+      ],
+      "swings": [
+        {
+          "days": 1442,
+          "stocks": 296,
+          "fell": 0.3918,
+          "higher": 0.3301
+        },
+        {
+          "days": 867,
+          "stocks": 182,
+          "fell": 0.6655,
+          "higher": 0.2042
+        }
+      ],
+      "crash": [
+        null,
+        null
+      ],
+      "split": [
+        {
+          "days": 1605,
+          "stocks": 244,
+          "fell": 0.4611,
+          "higher": 0.347
+        }
+      ]
+    }
+  }
+}

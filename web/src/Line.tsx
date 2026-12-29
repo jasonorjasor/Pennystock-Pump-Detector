@@ -138,24 +138,34 @@ export function Line({
   const rings = notes.flatMap((note) => (note.ring ? (spotOf(note.at) ?? []) : []));
   for (const { x, y } of rings)
     taken.push({ left: x - ring, right: x + ring, top: y - ring, bottom: y + ring });
+  const arrows: Placed[] = [];
   const written = notes.flatMap((note) => {
     const target = spotOf(note.at);
     if (!target) return [];
-    const lines = wrap(note.text);
-    const size_ = {
-      width: Math.max(...lines.map((l) => l.length)) * text * 0.56,
-      height: lines.length * text * 1.18,
-    };
     const others = taken.filter(
       (other) => !(note.ring && Math.abs((other.left + other.right) / 2 - target.x) < 1),
     );
-    const spotted = place(target, size_, line, others, size, {
-      ring: note.ring ? ring : 0,
-      below: note.below,
+    // A narrower note may fit where a wide one does not, or much closer to its point.
+    const [wide, narrow] = [19, 13].map((longest) => {
+      const lines = wrap(note.text, longest);
+      const size_ = {
+        width: Math.max(...lines.map((l) => l.length)) * text * 0.56,
+        height: lines.length * text * 1.18,
+      };
+      const spotted = place(target, size_, line, others, size, {
+        ring: note.ring ? ring : 0,
+        below: note.below,
+        arrows,
+      });
+      if (!spotted) return undefined;
+      const { from, to } = spotted;
+      return { ...spotted, lines, key: note.text, reach: Math.hypot(from.x - to.x, from.y - to.y) };
     });
-    if (!spotted) return [];
-    taken.push(spotted);
-    return [{ ...spotted, lines, key: note.text }];
+    const best = wide && !(narrow && narrow.reach < wide.reach / 2) ? wide : narrow;
+    if (!best) return [];
+    taken.push(best);
+    arrows.push(best);
+    return [best];
   });
 
   const seen = reader?.at === undefined ? undefined : spotOf(reader.at);

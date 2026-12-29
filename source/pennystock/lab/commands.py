@@ -101,7 +101,9 @@ def run(lab_action, workspace=DEFAULT_WORKSPACE, folder=MARKET_DIR, through=None
         return result
     if lab_action == "sudden":
         from . import sudden
-        return {kind: {k: part[k] for k in ("days", "stocks", "fell", "fell_on_rated_days", "lead", "levels", "model_passed")} for kind, part in sudden.evaluate().items()}
+        result = sudden.evaluate()
+        sudden.count()
+        return {kind: {k: part[k] for k in ("days", "stocks", "fell", "fell_on_rated_days", "lead", "levels", "model_passed")} for kind, part in result.items()}
     if lab_action == "gone":
         from . import gone
         return gone.build()

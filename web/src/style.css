@@ -586,6 +586,10 @@ label {
 
 .also {
   grid-column: 2;
+  margin-top: 0;
+}
+
+.signs > ul + .also {
   margin-top: 1.4rem;
 }
 

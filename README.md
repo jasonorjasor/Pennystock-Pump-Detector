@@ -41,6 +41,7 @@ With real stocks, after setting up as described under "Start here" and running `
 - It names three warnings from a stock's past: it lost 90% in a year, only started trading recently, or already doubled within days once. Four other signs that paid tools show [did not pass the same test](docs/DECISIONS.md#34-test-what-other-tools-show-before-adding-it), so they are not on the page.
 - It says when a company's latest report showed under six months of cash, or at least 1.5 times as many shares as a year before.
 - It gives no rating to stocks it was not tested on: over $20, thinly traded, or not on a U.S. exchange.
+- A stock that normally trades under $250,000 a day is rated only on a day it trades more, with counts from 52,207 days like that.
 - Stocks from $5 to $20 have their own model and counts. A new one always comes with a caution, because the pumps the SEC described in December 2026 often looked calm until they collapsed.
 - It asks how you heard about the stock, and answers with what the FBI and FINRA warn about. The answer is not saved and does not change the rating.
 - `page --export FOLDER` saves a version that may be shared: ratings and signs, none of Yahoo's prices, TradingView's chart on request, and made-up stocks in the game. The daily run publishes it to GitHub Pages only if `runs/ratings/online.txt` exists.

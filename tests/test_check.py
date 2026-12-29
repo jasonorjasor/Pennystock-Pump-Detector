@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "source"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from pennystock import check, cli
 from pennystock.calendar import sessions_between
-from pennystock.lab import events, forward, higher
+from pennystock.lab import events, forward, higher, sudden
 from test_forward import CUT, DAY, close_of
 from test_lab import SESSIONS, history
 
@@ -96,6 +96,57 @@ class CheckTests(unittest.TestCase):
         self.assertEqual((low["usual"], [s["sign"] for s in low["signs"]]), (cheap["all"]["fell"], ["registered"]))
         self.assertEqual((self.priced(5)["usual"], self.priced(20)["usual"]), (cheap["all"]["fell"], dear["all"]["fell"]))
         self.assertEqual([self.priced(p).get("reason") for p in (20, 21)], [None, "price"])
+
+    def woken(self, price=2, today=400, jump=1.0, first=.05, second=.05, listed=LISTED, at=DAY):
+        """A stock that trades about $20,000 a day, then much more on its last day, perhaps with a jump."""
+        bars = self.calm()
+        fields, last = ["Open", "High", "Low", "Close"], bars.index[-1]
+        # Wide enough swings to be part of the test above $5 too.
+        shape = (bars[fields] / bars.Close.iloc[-81:].mean()) ** 1.5
+        bars[fields] = shape / shape.Close.iloc[-1] * price
+        bars["Volume"] *= .01 * 2 / price
+        bars.loc[last, "Volume"] *= today
+        bars.loc[last, ["High", "Close"]] *= jump
+        filed = {"through": str(SESSIONS[DAY].date()), "stocks": {"T01": {"cik": 7, "registered": str(SESSIONS[DAY - 3].date())}}}
+        low, dear = (self.model | {"models": {"boosted": Always(p)}} for p in (first, second))
+        return check.check_many(["T01"], bars[bars.date >= SESSIONS[DAY] - forward.HISTORY].reset_index(drop=True), low, listed, close_of(at), filed, bars, None, dear)["T01"]
+
+    def test_a_quiet_stock_is_rated_only_on_a_day_it_gets_busy(self):
+        busy, thin = check.reference(sudden.REFERENCE), self.woken(today=1)
+        self.assertEqual((thin["state"], thin["reason"], "sudden" in thin), ("not_covered", "volume", False))
+        for price, kind in ((2, "low"), (8, "dear")):
+            found = self.woken(price, first=.35, second=.35)
+            self.assertEqual((found["state"], found["sudden"], found["similar"], found["usual"]), ("checked", True, busy[kind]["estimates"][3], busy[kind]["all"]["fell"]))
+            self.assertIn("suddenly got busy", check.message(found))
+        # Above $20 nothing was tested.
+        self.assertEqual(self.woken(25)["reason"], "price")
+
+    def test_a_busy_day_that_cannot_be_rated_keeps_nothing_from_the_busy_counts(self):
+        """Or the check on the public page would stop the daily update."""
+        usual = check.reference()
+        for found in (self.woken(jump=2.0, listed={"ZZZ": {}}), self.woken(jump=2.0, at=DAY + 9)):
+            self.assertNotEqual(found["state"], "checked")
+            self.assertNotIn("sudden", found)
+            self.assertEqual(found["usual"], usual["all"]["fell"])
+            self.assertLessEqual({s["fell"] for s in found["signs"] if s["sign"] == "jump"}, {usual["signs"]["jump"][0]["fell"]})
+
+    def test_a_jump_never_comes_with_a_calm_number(self):
+        """XHG rose 147% on 2026-12-09, the model said 8%, and it fell 63% the next day."""
+        busy = check.reference(sudden.REFERENCE)
+        for price, kind in ((2, "low"), (4, "dear")):
+            found = self.woken(price, jump=2.0)
+            self.assertEqual((found["similar"], found["jumped"], found["level"]), (busy[kind]["jumped"][0], True, "High risk"))
+            self.assertNotIn("jumped", self.woken(price))
+
+    def test_signs_not_tested_on_such_days_are_named_without_a_rate(self):
+        found = self.woken(jump=2.0)
+        rates = {s["sign"]: s.get("fell") for s in found["signs"]}
+        self.assertIsNone(rates["registered"])
+        self.assertEqual(rates["jump"], check.reference(sudden.REFERENCE)["low"]["signs"]["jump"][0]["fell"])
+        self.assertIn("  - Filed to put more shares up for sale (", check.text(found))
+
+    def test_a_loss_is_never_rounded_to_everything(self):
+        self.assertEqual([check.SIGNS["crash"][2](v) for v in (.9995, .94)], ["Lost more than 99% of its value in about a month", "Lost 94% of its value in about a month"])
 
     def test_a_new_stock_above_five_dollars_always_comes_with_the_caution(self):
         found = self.priced(8, start=-120)

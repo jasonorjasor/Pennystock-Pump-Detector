@@ -593,6 +593,21 @@ Most price signs passed too. Volume at 5 times normal and a 30% loss in a month 
 
 **Still missing.** Of the 33 unrated crashes, 15 would now get a rating, and 14 of those would be raised risk or more. Of the other 18, 13 did not trade $250,000 the day before, 2 cost more than $20 and 3 were too new. They stay unrated.
 
+### 50. Rate quiet stocks on the day they get busy
+
+**Choice.** A stock that normally trades under $250,000 a day is now rated on a day it trades more. It uses the models the page already has, but every number it quotes was counted on such days only: 41,169 days at $5 or less and 11,038 above. Those are the days from decision 49 that no model had been trained before, so the first months are not in them.
+
+**After a jump.** If the stock also rose 20% or more, the page uses counts from such jumps, whenever that number is higher. The lowest possible number is then 41 of 100 at $5 or less, and 32 above. In a test with XHG's situation, a calm stock that doubles and an estimate of 5%, the page says "High risk" and 41 of 100. Without this it would have said 7.
+
+**Stocks that were already rated do not need this.** After such a jump, stocks at $5 or less with an estimate of 10 to 20% fell sharply 22% of the time, and above $5 it was 18%. The low number was about right there.
+
+**Signs that were not tested here** are named without a number. That covers its SEC filings, its reports and its past, and the price signs that failed. None of them raises the rating.
+
+**Small repairs from the same review.**
+- The front page listed the riskiest stocks, and all had already crashed. It now lists the riskiest of those that went up lately, if at least 50 of 100 like them fell. Someone about to buy is looking at those.
+- "Lost 100% of its value" was rounding. It now says "more than 99%".
+- On phones, two arrows on the front page crossed. An arrow can no longer cross another one or run through words.
+
 ## Hard questions
 
 **Does it still look for pumps?**
