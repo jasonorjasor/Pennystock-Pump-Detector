@@ -1,8 +1,8 @@
 """Do the warnings work on a normally quiet stock on the day it takes off?
 
 The stock check gives no rating when a stock trades under $250,000 on a typical day. On 2026-12-29 a look at 59
-stocks that had just lost half their value in a day found that 33 had no rating the evening before, 30 of them for
-this reason. One had risen 492% that day. This tests whether such days can be rated. Written and committed on
+stocks that had just lost half their value in a day found that 33 had no rating the evening before, 28 of them for
+this reason (first written as 30, a miscount corrected after the test). One had risen 492% that day. This tests whether such days can be rated. Written and committed on
 2026-12-29, before any outcome on these days was counted. Known by then: those 59 crashes, and how many such days,
 stocks and alerts there are.
 

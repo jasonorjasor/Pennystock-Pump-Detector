@@ -570,7 +570,7 @@ That comparison leaves out posts made on the jump day itself, because daily pric
 
 ### 49. Test the warnings on quiet stocks that suddenly take off
 
-**The problem.** The stock check gives no rating to a stock that trades under $250,000 on a typical day. On December 29, 2026 it was tried on 59 stocks that had just lost half their value in one day. 33 had no rating the evening before, 30 of them for this reason. FAMI had risen 492% that day, and the page would have said it can't rate it.
+**The problem.** The stock check gives no rating to a stock that trades under $250,000 on a typical day. On December 29, 2026 it was tried on 59 stocks that had just lost half their value in one day. 33 had no rating the evening before, 28 of them for this reason. FAMI had risen 492% that day, and the page would have said it can't rate it.
 
 **What was done.** The same model recipe, trained only on days the page already rates, was tried on days when such a stock traded at least $250,000. There were 73,844 at $5 or less and 20,728 from $5 to $20. The rules were committed before any outcome was counted. Days after October 2026 were left out, because the crashes that raised the question had already been seen.
 
@@ -591,7 +591,7 @@ Most price signs passed too. Volume at 5 times normal and a 30% loss in a month 
 
 **Weak spot.** The model leans on how jumpy a stock was before. A calm stock that jumps can get a low estimate: XHG rose 147% in a day, got 8%, and fell 63% the next day. Among days with a jump of 20% or more, few got an estimate under 20%, but 41% of those at $5 or less and 32% of those above fell sharply. The page must not show a reassuring number after a jump.
 
-**Still missing.** Of the 30 unrated crashes, 15 would now get a rating, and 14 of those would be raised risk or more. The other 15 did not trade $250,000 the day before, or cost too much. They stay unrated.
+**Still missing.** Of the 33 unrated crashes, 15 would now get a rating, and 14 of those would be raised risk or more. Of the other 18, 13 did not trade $250,000 the day before, 2 cost more than $20 and 3 were too new. They stay unrated.
 
 ## Hard questions
 
